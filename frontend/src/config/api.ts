@@ -152,5 +152,6 @@ export const API = {
     DISPOSITIVO: (id: number) => `/dispositivos/${id}/`,
     BAJA: (id: number) => `/dispositivos/${id}/baja/`,
     REGENERAR_TOKEN: (id: number) => `/dispositivos/${id}/regenerar-token/`,
+    MEDICIONES: (id: number) => `/dispositivos/${id}/mediciones/`,
   },
 } as const

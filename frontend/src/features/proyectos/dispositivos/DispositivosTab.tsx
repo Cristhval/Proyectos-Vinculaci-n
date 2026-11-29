@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { Plus, Power } from 'lucide-react'
+import { LineChart, Plus, Power } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Bloque, Vacio } from '@/components/panel/Bloques'
 import { ActionIcon, Button, ConfirmModal, Table } from '@/components/ui'
 import { dispositivosApi, mensajeDeError } from '@/api/dispositivos'
+import { usePollingVisible } from '@/hooks/usePollingVisible'
 import { formatDateTime } from '@/lib/formatters'
 import type { Dispositivo, RegistrarDispositivoDatos, RespuestaConToken } from '@/types/iot'
 import DispositivoFormModal from './DispositivoFormModal'
 import EstadoConexionBadge from './EstadoConexionBadge'
+import MonitoreoDispositivo from './monitoreo/MonitoreoDispositivo'
 import TokenDispositivoModal from './TokenDispositivoModal'
 
 /** Cada cuánto se vuelve a pedir el estado de conexión mientras la pestaña está abierta (PA-28.5). */
@@ -50,6 +52,7 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null)
   const [procesando, setProcesando] = useState(false)
   const [tokenVisible, setTokenVisible] = useState<TokenVisible>(null)
+  const [seleccionado, setSeleccionado] = useState<Dispositivo | null>(null)
   const montado = useRef(true)
 
   const cargar = useCallback(async (silencioso = false) => {
@@ -68,14 +71,10 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
   useEffect(() => {
     montado.current = true
     cargar()
-    const intervalo = setInterval(() => {
-      if (document.visibilityState === 'visible') cargar(true)
-    }, REFRESCO_MS)
-    return () => {
-      montado.current = false
-      clearInterval(intervalo)
-    }
+    return () => { montado.current = false }
   }, [cargar])
+  // Refresco cada minuto, en pausa si la pestaña del navegador está oculta.
+  usePollingVisible(() => cargar(true), REFRESCO_MS)
 
   const reemplazar = (d: Dispositivo) =>
     setDispositivos((lista) => {
@@ -137,16 +136,24 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
     {
       key: 'identificador',
       header: 'Identificador',
-      render: (d: Dispositivo) => <span className="font-mono text-xs text-ink">{d.identificador}</span>,
+      render: (d: Dispositivo) => (
+        <button
+          type="button"
+          onClick={() => setSeleccionado(d)}
+          className="font-mono text-xs font-medium text-ink underline-offset-2 hover:text-naranja hover:underline"
+        >
+          {d.identificador}
+        </button>
+      ),
     },
     {
       key: 'nombre',
       header: 'Nombre',
       render: (d: Dispositivo) => (
-        <span className="block min-w-[10rem] leading-tight">
-          <span className="block text-sm font-medium text-ink">{d.nombre}</span>
+        <button type="button" onClick={() => setSeleccionado(d)} className="group block min-w-[10rem] text-left leading-tight">
+          <span className="block text-sm font-medium text-ink group-hover:text-naranja">{d.nombre}</span>
           {d.descripcion && <span className="block max-w-xs truncate text-xs text-ink-muted" title={d.descripcion}>{d.descripcion}</span>}
-        </span>
+        </button>
       ),
     },
     {
@@ -170,6 +177,20 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
       header: 'Última lectura',
       render: (d: Dispositivo) => <UltimaLectura iso={d.ultima_lectura} />,
     },
+    {
+      key: 'monitoreo',
+      header: '',
+      className: 'text-right',
+      render: (d: Dispositivo) => (
+        <button
+          type="button"
+          onClick={() => setSeleccionado(d)}
+          className="inline-flex items-center gap-1.5 rounded-btn border border-line bg-white px-2.5 py-1 text-[12px] font-medium text-ink transition-colors hover:bg-bg-soft"
+        >
+          <LineChart size={13} aria-hidden="true" /> Ver
+        </button>
+      ),
+    },
     ...(puedeGestionar
       ? [{
           key: 'acciones',
@@ -190,6 +211,14 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
   ]
 
   const hayDispositivos = dispositivos.length > 0
+
+  // Vista de monitoreo del dispositivo elegido; se mantiene fresco con el sondeo de la lista.
+  const seleccionadoActual = seleccionado
+    ? dispositivos.find((d) => d.id === seleccionado.id) ?? seleccionado
+    : null
+  if (seleccionadoActual) {
+    return <MonitoreoDispositivo dispositivo={seleccionadoActual} onVolver={() => setSeleccionado(null)} />
+  }
 
   return (
     <div className="space-y-4">
