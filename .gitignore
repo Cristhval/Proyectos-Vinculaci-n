@@ -93,3 +93,8 @@ media/evidencias/*
 # Firmware IoT: credenciales Wi-Fi y token del dispositivo
 # ============================================
 firmware/**/config.h
+
+# Pruebas E2E (Playwright): bases temporales, reportes y trazas
+frontend/e2e/.tmp/
+frontend/test-results/
+frontend/playwright-report/
