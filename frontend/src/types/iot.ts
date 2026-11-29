@@ -39,3 +39,16 @@ export interface RespuestaConToken {
   token: string
   aviso: string
 }
+
+/** Módulo 3: una lectura del dispositivo. Cada variable es null si el equipo no la mide. */
+export interface Medicion {
+  id: number
+  dispositivo: number
+  temperatura: number | null
+  humedad: number | null
+  co2: number | null
+  fecha_hora: string
+}
+
+/** Variables ambientales que puede medir un dispositivo. */
+export type VariableMedicion = 'temperatura' | 'humedad' | 'co2'
