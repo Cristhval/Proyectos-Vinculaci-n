@@ -93,3 +93,6 @@ media/evidencias/*
 # Firmware IoT: credenciales Wi-Fi y token del dispositivo
 # ============================================
 firmware/**/config.h
+
+# Config local de la vista previa (no versionar)
+.claude/launch.json

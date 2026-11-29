@@ -19,6 +19,7 @@ import { Button, ConfirmModal, EstadoBadge, OperationStatusModal } from '@/compo
 import type { TonoConfirmacion } from '@/components/ui/ConfirmModal'
 import { useOperacion } from '@/hooks/useOperacion'
 import { TONOS_ESTADO, TONO_ESTADO_ACTIVIDAD, TONO_ROL_PARTICIPANTE, claseInsignia, estiloDe } from '@/lib/estados'
+import { ESTADO_PROYECTO_LABELS } from '@/lib/constants'
 import { formatDate } from '@/lib/formatters'
 import type {
   Proyecto, Actividad, ParticipanteProyecto,
@@ -108,6 +109,8 @@ export default function ProyectoDetailPage() {
   const seccionActiva = useSeccionActiva(IDS_SECCIONES, tab === 'info' && Boolean(proyecto))
   const [workflowAction, setWorkflowAction] = useState<WorkflowAction>(null)
   const [rechazarMotivo, setRechazarMotivo] = useState('')
+  // HU-18: 'activar' | 'desactivar' según la acción pendiente de confirmar en el interruptor de monitoreo.
+  const [monitoreoAction, setMonitoreoAction] = useState<'activar' | 'desactivar' | null>(null)
 
   const [analisisOpen, setAnalisisOpen] = useState(false)
   const [factibilidad, setFactibilidad] = useState('')
@@ -162,6 +165,11 @@ export default function ProyectoDetailPage() {
   const canSubmit = proyecto && proyecto.estado === 'BORRADOR' && (isAdmin() || isResponsableDocente)
   // Módulo 2: el backend valida igual (responsable, coordinador o admin).
   const canManageDevices = !!proyecto && (isCoordinadorOrAbove() || esResponsable)
+  // HU-18: el monitoreo solo se puede cambiar con el proyecto aprobado o en ejecución.
+  const monitoreoHabilitado = !!proyecto && (proyecto.estado === 'APROBADO' || proyecto.estado === 'EN_EJECUCION')
+  const motivoMonitoreoDeshabilitado = proyecto
+    ? `El monitoreo ambiental solo puede activarse o desactivarse cuando el proyecto está aprobado o en ejecución. Estado actual: ${ESTADO_PROYECTO_LABELS[proyecto.estado] || proyecto.estado}.`
+    : ''
   const canManageParticipants = proyecto && (isAdmin() || isCoordinadorOrAbove() || isResponsableDocente)
   const canApprove = proyecto && proyecto.estado === 'EN_REVISION' && (rol === 'COORDINADOR' || rol === 'ADMIN')
   const canStart = proyecto && proyecto.estado === 'APROBADO' && (isAdmin() || isResponsableDocente)
@@ -529,6 +537,24 @@ export default function ProyectoDetailPage() {
       exito: { titulo: 'Proyecto devuelto a borrador', descripcion: 'El responsable fue notificado con el motivo del rechazo.' },
       alAceptar: () => { setRechazarMotivo(''); refrescarProyecto() },
       // Si falla, se conserva el motivo escrito para no tener que redactarlo de nuevo.
+    })
+  }
+
+  const handleCambiarMonitoreo = () => {
+    if (!id || !monitoreoAction) return
+    const activar = monitoreoAction === 'activar'
+    setMonitoreoAction(null)
+    void operacion.ejecutar(() => proyectosApi.cambiarMonitoreo(Number(id), activar), {
+      procesando: {
+        titulo: activar ? 'Activando monitoreo ambiental…' : 'Desactivando monitoreo ambiental…',
+      },
+      exito: {
+        titulo: activar ? 'Monitoreo ambiental activado' : 'Monitoreo ambiental desactivado',
+        descripcion: activar
+          ? 'Ya se pueden registrar dispositivos y recibir mediciones del proyecto.'
+          : 'Los dispositivos dejarán de enviar datos. El historial de mediciones se conserva.',
+      },
+      alAceptar: refrescarProyecto,
     })
   }
 
@@ -1225,6 +1251,8 @@ export default function ProyectoDetailPage() {
               ════════════════════════════════════════ */}
           {tab === 'dispositivos' && proyecto && (
             <DispositivosTab
+              // Al cambiar el monitoreo, la pestaña se vuelve a montar y recarga sus datos.
+              key={`dispositivos-${proyecto.monitoreo_activo}`}
               proyectoId={proyecto.id}
               monitoreoActivo={!!proyecto.monitoreo_activo}
               puedeGestionar={canManageDevices}
@@ -1292,6 +1320,11 @@ export default function ProyectoDetailPage() {
               setTab('participantes')
               setTimeout(() => document.getElementById('tabs-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
             }}
+            puedeGestionarMonitoreo={canManageDevices}
+            monitoreoActivo={!!proyecto.monitoreo_activo}
+            monitoreoHabilitado={monitoreoHabilitado}
+            motivoMonitoreoDeshabilitado={motivoMonitoreoDeshabilitado}
+            onCambiarMonitoreo={(activar) => setMonitoreoAction(activar ? 'activar' : 'desactivar')}
           />
         </aside>
       </div>
@@ -1351,6 +1384,30 @@ export default function ProyectoDetailPage() {
         cancelLabel={workflowAction === 'cancelar' ? 'Volver' : 'Cancelar'}
         onConfirm={handleWorkflowAction}
         onCancel={() => setWorkflowAction(null)}
+      />
+
+      {/* HU-18: confirmación para activar el monitoreo ambiental (tono institucional). */}
+      <ConfirmModal
+        isOpen={monitoreoAction === 'activar'}
+        titulo="¿Activar monitoreo ambiental?"
+        mensaje="Se habilitará el registro de dispositivos IoT y la recepción de mediciones ambientales para este proyecto."
+        confirmLabel="Activar monitoreo"
+        cancelLabel="Cancelar"
+        tono="primario"
+        onConfirm={handleCambiarMonitoreo}
+        onCancel={() => setMonitoreoAction(null)}
+      />
+
+      {/* HU-18: confirmación para desactivar (tono naranja de advertencia). */}
+      <ConfirmModal
+        isOpen={monitoreoAction === 'desactivar'}
+        titulo="¿Desactivar monitoreo ambiental?"
+        mensaje="Los dispositivos dejarán de enviar datos al proyecto. El historial de mediciones y los dispositivos registrados se conservan."
+        confirmLabel="Desactivar monitoreo"
+        cancelLabel="Cancelar"
+        tono="acento"
+        onConfirm={handleCambiarMonitoreo}
+        onCancel={() => setMonitoreoAction(null)}
       />
 
       {/* Modal: Agregar participante */}
