@@ -10,7 +10,7 @@ para que no quede en el historial de la terminal) y no se imprime completo.
 Uso:
     export IOT_DEVICE_TOKEN='dv_...'          # el que mostró la pestaña Dispositivos
     python scripts/simulador_esp32.py
-    python scripts/simulador_esp32.py --url https://<api>/api/v1/iot/mediciones/ --intervalo 60
+    python scripts/simulador_esp32.py --url https://<api> --intervalo 60   # agrega /api/v1/iot/mediciones/
     python scripts/simulador_esp32.py --sin-co2 --veces 5
 
 Solo usa la biblioteca estándar de Python.
@@ -22,11 +22,33 @@ import random
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 URL_POR_DEFECTO = 'http://127.0.0.1:8000/api/v1/iot/mediciones/'
+RUTA_MEDICIONES = '/api/v1/iot/mediciones/'
 VARIABLE_TOKEN = 'IOT_DEVICE_TOKEN'
 INTERVALO_MINIMO = 30  # el backend acepta 1 medición cada 30 s por dispositivo
+USER_AGENT = 'VinculacionUNL-Simulador/1.0'
+
+
+def normalizar_url(url):
+    """Acepta solo el dominio y le agrega la ruta de mediciones si falta.
+
+    'localhost:8000' -> 'http://localhost:8000/api/v1/iot/mediciones/'
+    'https://api.ejemplo.ec' -> 'https://api.ejemplo.ec/api/v1/iot/mediciones/'
+    Si ya incluye la ruta, se respeta tal cual.
+    """
+    url = url.strip()
+    if not url.startswith(('http://', 'https://')):
+        url = 'http://' + url
+    partes = urllib.parse.urlsplit(url)
+    ruta = partes.path.rstrip('/')
+    if ruta.endswith('/iot/mediciones'):
+        nueva_ruta = partes.path if partes.path.endswith('/') else partes.path + '/'
+    else:
+        nueva_ruta = (ruta + RUTA_MEDICIONES) if ruta else RUTA_MEDICIONES
+    return urllib.parse.urlunsplit((partes.scheme, partes.netloc, nueva_ruta, '', ''))
 
 
 class Sensor:
@@ -59,7 +81,7 @@ def enviar(url, token, cuerpo, timeout=15):
 		headers={
 			'Content-Type': 'application/json',
 			'Authorization': f'Device {token}',
-			'User-Agent': 'simulador-esp32/1.0',
+			'User-Agent': USER_AGENT,
 		},
 	)
 	try:
@@ -75,12 +97,13 @@ def enviar(url, token, cuerpo, timeout=15):
 
 def main():
 	parser = argparse.ArgumentParser(description='Simula un ESP32 que envía mediciones ambientales.')
-	parser.add_argument('--url', default=URL_POR_DEFECTO, help=f'Endpoint de mediciones (por defecto {URL_POR_DEFECTO})')
+	parser.add_argument('--url', default=URL_POR_DEFECTO, help=f'Dominio o endpoint; se agrega {RUTA_MEDICIONES} si falta (por defecto {URL_POR_DEFECTO})')
 	parser.add_argument('--intervalo', type=float, default=INTERVALO_MINIMO, help='Segundos entre mediciones (por defecto 30)')
 	parser.add_argument('--sin-co2', action='store_true', help='No enviar CO₂ (equipo sin MQ-135)')
 	parser.add_argument('--veces', type=int, default=0, help='Cantidad de mediciones a enviar (0 = sin límite)')
 	parser.add_argument('--semilla', type=int, help='Semilla aleatoria para repetir la misma serie')
 	args = parser.parse_args()
+	args.url = normalizar_url(args.url)
 
 	token = os.environ.get(VARIABLE_TOKEN, '').strip()
 	if not token:
