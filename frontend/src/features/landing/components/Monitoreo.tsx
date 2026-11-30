@@ -1,3 +1,5 @@
+import Eyebrow from './Eyebrow'
+
 const VARIABLES = [
   ['Temperatura', 'DHT11'],
   ['Humedad', 'DHT11'],
@@ -6,14 +8,14 @@ const VARIABLES = [
 
 export default function Monitoreo() {
   return (
-    <section id="monitoreo" className="bg-bg-soft py-20 md:py-28">
+    <section id="monitoreo" className="bg-bg-soft py-12 md:py-16">
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-naranja">Monitoreo ambiental IoT</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-ink md:text-4xl">
+          <Eyebrow>Monitoreo ambiental IoT</Eyebrow>
+          <h2 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-ink md:text-4xl">
             Lecturas ambientales dentro del seguimiento
           </h2>
-          <p className="mt-5 text-base leading-relaxed text-ink-muted">
+          <p className="mt-3 text-base leading-relaxed text-ink-muted">
             Dispositivos <strong className="font-semibold text-ink">ESP32</strong> con sensores{' '}
             <strong className="font-semibold text-ink">DHT11</strong> y{' '}
             <strong className="font-semibold text-ink">MQ-135</strong> envían temperatura, humedad y CO₂.

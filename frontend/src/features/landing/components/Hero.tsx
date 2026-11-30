@@ -24,7 +24,7 @@ export default function Hero() {
         />
       </picture>
       <div className="relative mx-auto max-w-6xl px-6 w-full">
-        <div className="max-w-3xl mb-20 md:mb-24">
+        <div className="max-w-3xl">
           <div
             className="group"
             onMouseEnter={() => setIsHovered(true)}
