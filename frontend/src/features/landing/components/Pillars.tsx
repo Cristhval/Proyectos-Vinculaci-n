@@ -8,19 +8,31 @@ const PILLARS = [
   },
   {
     n: '02',
-    title: 'Revisión y aprobación',
-    desc: 'Coordinación académica valida la propuesta y autoriza su ejecución.',
+    title: 'Revisión',
+    desc: 'Coordinación académica revisa la propuesta y solicita ajustes cuando corresponde.',
     quien: 'Coordinación',
   },
   {
     n: '03',
-    title: 'Ejecución y seguimiento',
+    title: 'Aprobación',
+    desc: 'La propuesta validada queda autorizada para iniciar sus actividades.',
+    quien: 'Coordinación',
+  },
+  {
+    n: '04',
+    title: 'Ejecución',
     desc: 'Registro de avances, evidencias documentales e informes durante el desarrollo.',
     quien: 'Docentes y estudiantes',
   },
   {
-    n: '04',
-    title: 'Cierre y reporte',
+    n: '05',
+    title: 'Informes',
+    desc: 'Los responsables documentan el avance y presentan los informes del proyecto.',
+    quien: 'Docente',
+  },
+  {
+    n: '06',
+    title: 'Cierre',
     desc: 'Informe final, indicadores de impacto y archivo institucional del proyecto.',
     quien: 'Coordinación',
   },
@@ -31,7 +43,7 @@ const TONOS = ['#14213A', '#2E4A72', '#8A5A55', '#E85A3C']
 
 export default function Pillars() {
   return (
-    <section id="proyectos" className="relative bg-panel-alterno py-20 md:py-24">
+    <section id="proceso" className="relative bg-panel-alterno py-20 md:py-24">
       <div className="mx-auto max-w-6xl px-6">
         <div className="mb-12 grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
           <div>
@@ -41,12 +53,12 @@ export default function Pillars() {
             </h2>
           </div>
           <p className="self-end text-base leading-relaxed text-ink-muted">
-            Cada proyecto de vinculación avanza por cuatro etapas controladas, con
+            Cada proyecto de vinculación avanza por seis etapas controladas, con
             responsables y evidencias registradas en cada una.
           </p>
         </div>
 
-        <ol className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        <ol className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {/* Línea de avance */}
           <div
             className="absolute left-5 right-5 top-5 hidden h-1.5 rounded-full lg:block"
