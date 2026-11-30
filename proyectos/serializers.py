@@ -444,7 +444,9 @@ class ProyectoCreateUpdateSerializer(serializers.ModelSerializer):
 			'imagen_portada', 'clear_imagen_portada', 'activo', 'creado_en', 'actualizado_en',
 			'monto_unl_valorado', 'monto_unl_economico', 'monto_externo_valorado', 'monto_externo_economico',
 		)
-		read_only_fields = ('creado_en', 'actualizado_en',)
+		# BUG-01: el estado solo cambia con las acciones del flujo (enviar a revisión,
+		# aprobar, etc.), nunca por un PATCH directo al proyecto.
+		read_only_fields = ('estado', 'creado_en', 'actualizado_en',)
 
 	def validate(self, attrs):
 		archivo = attrs.get('imagen_portada')
@@ -455,7 +457,29 @@ class ProyectoCreateUpdateSerializer(serializers.ModelSerializer):
 				self._portada = (imagenes.procesar(archivo), getattr(archivo, 'name', ''))
 			except ImagenInvalida as error:
 				raise serializers.ValidationError({'imagen_portada': str(error)})
+		self._validar_responsable(attrs)
 		return attrs
+
+	def _validar_responsable(self, attrs):
+		"""BUG-03: un docente solo puede crear proyectos a su propio nombre.
+
+		El admin puede asignar cualquier responsable; el docente, solo a sí mismo.
+		"""
+		request = self.context.get('request')
+		if request is None or not hasattr(request.user, 'perfil'):
+			return
+		perfil = request.user.perfil
+		if perfil.rol != 'DOCENTE':
+			return
+		responsable = attrs.get('responsable')
+		if responsable is None and self.instance is None:
+			# Si no se indica responsable al crear, es el propio docente.
+			attrs['responsable'] = perfil
+			return
+		if responsable is not None and responsable.pk != perfil.pk:
+			raise serializers.ValidationError(
+				{'responsable_id': 'Un docente solo puede registrar proyectos a su propio nombre.'}
+			)
 
 	def _guardar_portada(self, instance, quitar=False):
 		"""La portada nueva va a la base; el archivo antiguo del disco se elimina."""
