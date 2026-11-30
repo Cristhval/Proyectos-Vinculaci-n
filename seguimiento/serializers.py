@@ -11,13 +11,23 @@ from .models import (
 
 
 class EvidenciaSerializer(serializers.ModelSerializer):
+	# HU-17: cada archivo pesa como máximo 10 MB.
+	TAMANO_MAXIMO = 10 * 1024 * 1024
+
 	class Meta:
 		model = Evidencia
 		fields = (
 			'id', 'avance', 'actividad', 'tipo', 'titulo', 'descripcion',
-			'archivo', 'enlace_externo', 'fecha_carga', 'verificada',
+			'archivo', 'enlace_externo', 'fecha_carga', 'verificada', 'autor',
 			'creado_en', 'actualizado_en',
 		)
+		read_only_fields = ('autor',)
+
+	def validate_archivo(self, archivo):
+		# BUG-18: la API rechaza evidencias de más de 10 MB.
+		if archivo is not None and archivo.size > self.TAMANO_MAXIMO:
+			raise serializers.ValidationError('El archivo supera el tamaño máximo permitido de 10 MB.')
+		return archivo
 
 
 class AvanceSerializer(serializers.ModelSerializer):

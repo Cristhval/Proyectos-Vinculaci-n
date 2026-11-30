@@ -76,6 +76,10 @@ class Evidencia(TimeStampedModel):
 	enlace_externo = models.URLField(blank=True, default='')
 	fecha_carga = models.DateField(auto_now_add=True)
 	verificada = models.BooleanField(default=False)
+	# HU-17 (BUG-19): quién subió la evidencia; solo el autor o el admin pueden eliminarla.
+	autor = models.ForeignKey(
+		'usuarios.Usuario', null=True, blank=True, on_delete=models.SET_NULL, related_name='evidencias_subidas',
+	)
 
 	class Meta:
 		ordering = ['-creado_en']

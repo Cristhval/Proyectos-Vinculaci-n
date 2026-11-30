@@ -1,10 +1,17 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.filters import OrderingFilter
 from django_filters.rest_framework import DjangoFilterBackend
 
-from core.permissions import IsCoordinadorOrAdmin, IsDocenteOrAbove
+from core.permissions import (
+	IsCoordinadorOrAdmin,
+	IsDocenteOrAbove,
+	PuedeEliminarEvidencia,
+	PuedeRevisarAvance,
+	puede_registrar_avance,
+)
 from core.utils import api_response
 from usuarios.models import RolUsuario
 from proyectos.models import ParticipanteProyecto
@@ -44,14 +51,21 @@ class AvanceViewSet(viewsets.ModelViewSet):
 	def get_permissions(self):
 		if self.action == 'destroy':
 			return [IsCoordinadorOrAdmin()]
+		# BUG-16: aprobar/rechazar solo el docente responsable, el coordinador o el admin.
+		if self.action in ('aprobar', 'rechazar'):
+			return [PuedeRevisarAvance()]
 		return [IsAuthenticated()]
 
 	def perform_create(self, serializer):
+		# BUG-14: un estudiante solo registra avances en actividades de proyectos en los que participa.
+		perfil = getattr(self.request.user, 'perfil', None)
+		actividad = serializer.validated_data.get('actividad')
+		if not puede_registrar_avance(self.request.user, actividad):
+			raise PermissionDenied('Solo puedes registrar avances en las actividades de los proyectos en los que participas.')
 		# El frontend no envía ``registrado_por``; lo poblamos aquí con el
 		# perfil del usuario autenticado. Sin esto, ``avance.registrado_por``
 		# queda en ``null`` y las acciones del flujo (aprobar/rechazar) no
 		# pueden notificar al autor del avance ni permitirle editarlo.
-		perfil = getattr(self.request.user, 'perfil', None)
 		kwargs = {}
 		if perfil is not None and not serializer.validated_data.get('registrado_por'):
 			kwargs['registrado_por'] = perfil
@@ -249,9 +263,14 @@ class EvidenciaViewSet(viewsets.ModelViewSet):
 	ordering_fields = ['fecha_carga', 'creado_en']
 
 	def get_permissions(self):
+		# BUG-19: solo el autor de la evidencia o un administrador la elimina.
 		if self.action == 'destroy':
-			return [IsCoordinadorOrAdmin()]
+			return [PuedeEliminarEvidencia()]
 		return [IsAuthenticated()]
+
+	def perform_create(self, serializer):
+		# BUG-19: se guarda el autor para poder restringir la eliminación.
+		serializer.save(autor=getattr(self.request.user, 'perfil', None))
 
 
 class InformeViewSet(viewsets.ModelViewSet):
