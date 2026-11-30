@@ -13,9 +13,9 @@ export default function LandingPage() {
       <Navbar />
       <main>
         <Hero />
+        <Roles />
         <Modulos />
         <Pillars />
-        <Roles />
         <Monitoreo />
         <Preguntas />
       </main>
