@@ -5,8 +5,9 @@ import { clsx } from 'clsx'
 
 const NAV_LINKS = [
   { label: 'Inicio', href: '#inicio' },
-  { label: 'Proyectos', href: '#proyectos' },
-  { label: 'Convenios', href: '#convenios' },
+  { label: 'Módulos', href: '#modulos' },
+  { label: 'Cómo funciona', href: '#proceso' },
+  { label: 'Preguntas', href: '#preguntas' },
   { label: 'Contacto', href: '#contacto' },
 ]
 
