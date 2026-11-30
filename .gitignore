@@ -96,3 +96,6 @@ firmware/**/config.h
 
 # Config local de la vista previa (no versionar)
 .claude/launch.json
+
+# Archivos de asistentes de IA
+GEMINI.md
