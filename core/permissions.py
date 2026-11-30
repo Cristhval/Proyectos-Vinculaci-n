@@ -35,11 +35,15 @@ def RolesMinimo(nivel_minimo):
 
 
 class IsAdmin(permissions.BasePermission):
+    message = 'Solo un administrador puede realizar esta acción.'
+
     def has_permission(self, request, view):
         return _tiene_nivel_minimo(request.user, ROL_JERARQUIA['ADMIN'])
 
 
 class IsCoordinadorOrAdmin(permissions.BasePermission):
+    message = 'Solo un coordinador o un administrador puede realizar esta acción.'
+
     def has_permission(self, request, view):
         return _tiene_nivel_minimo(request.user, ROL_JERARQUIA['COORDINADOR'])
 
@@ -65,9 +69,11 @@ class IsDirectivoOrAbove(permissions.BasePermission):
 
 
 class IsCreadorProyecto(permissions.BasePermission):
-    """Permite crear/editar proyectos a DOCENTE, DIRECTIVO y ADMIN.
-    Excluye explícitamente a COORDINADOR (solo revisa y aprueba)."""
-    ROLES_PERMITIDOS = {'DOCENTE', 'DIRECTIVO', 'ADMIN'}
+    """Permite crear/editar proyectos solo a DOCENTE y ADMIN (HU-09, HU-11).
+
+    El COORDINADOR solo revisa y aprueba; el DIRECTIVO solo lee (BUG-02)."""
+    ROLES_PERMITIDOS = {'DOCENTE', 'ADMIN'}
+    message = 'Solo un docente responsable o un administrador puede crear o editar proyectos.'
 
     def has_permission(self, request, view):
         usuario = request.user
@@ -110,3 +116,90 @@ def puede_gestionar_proyecto(usuario, proyecto):
     if rol in ROLES_GESTION_PROYECTO:
         return True
     return proyecto.responsable_id is not None and proyecto.responsable_id == usuario.perfil.pk
+
+
+# --- Políticas de seguimiento (avances y evidencias) ------------------------------
+
+def puede_registrar_avance(usuario, actividad):
+    """HU-15: quién puede registrar un avance en una actividad.
+
+    - COORDINADOR y ADMIN: siempre.
+    - Responsable de la actividad: sí.
+    - DOCENTE: si es el responsable del proyecto.
+    - ESTUDIANTE: solo si participa en el proyecto de la actividad (BUG-14).
+    - DIRECTIVO: no (solo lectura).
+    """
+    rol = _obtener_rol(usuario)
+    if rol is None or actividad is None:
+        return False
+    if rol in ROLES_GESTION_PROYECTO:
+        return True
+    perfil = usuario.perfil
+    if actividad.responsable_id is not None and actividad.responsable_id == perfil.pk:
+        return True
+    proyecto = getattr(actividad, 'proyecto', None)
+    if proyecto is None:
+        return False
+    if rol == 'DOCENTE':
+        return proyecto.responsable_id == perfil.pk
+    if rol == 'ESTUDIANTE':
+        from proyectos.models import ParticipanteProyecto
+        return ParticipanteProyecto.objects.filter(proyecto=proyecto, usuario=perfil).exists()
+    return False
+
+
+def puede_revisar_avance(usuario, avance):
+    """HU-16: solo el docente responsable del proyecto o de la actividad, el COORDINADOR o el ADMIN."""
+    rol = _obtener_rol(usuario)
+    if rol is None or avance is None:
+        return False
+    if rol in ROLES_GESTION_PROYECTO:
+        return True
+    if rol == 'DOCENTE':
+        perfil = usuario.perfil
+        actividad = getattr(avance, 'actividad', None)
+        proyecto = getattr(actividad, 'proyecto', None) if actividad else None
+        if proyecto is not None and proyecto.responsable_id == perfil.pk:
+            return True
+        if actividad is not None and actividad.responsable_id == perfil.pk:
+            return True
+    return False
+
+
+class PuedeRevisarAvance(permissions.BasePermission):
+    """HU-16 (BUG-16): aprobar/rechazar avances solo el docente responsable, coordinador o admin."""
+    message = 'Solo el docente responsable, un coordinador o un administrador puede revisar avances.'
+
+    def has_permission(self, request, view):
+        usuario = request.user
+        return bool(usuario and usuario.is_authenticated and hasattr(usuario, 'perfil'))
+
+    def has_object_permission(self, request, view, obj):
+        return puede_revisar_avance(request.user, obj)
+
+
+class PuedeEliminarEvidencia(permissions.BasePermission):
+    """HU-17 (BUG-19): solo el autor de la evidencia o un administrador la elimina."""
+    message = 'Solo el autor de la evidencia o un administrador puede eliminarla.'
+
+    def has_permission(self, request, view):
+        usuario = request.user
+        return bool(usuario and usuario.is_authenticated and hasattr(usuario, 'perfil'))
+
+    def has_object_permission(self, request, view, obj):
+        if _obtener_rol(request.user) == 'ADMIN':
+            return True
+        autor_id = getattr(obj, 'autor_id', None)
+        return autor_id is not None and autor_id == request.user.perfil.pk
+
+
+class ProyectoSoloBorradorEditable(permissions.BasePermission):
+    """HU-11 (BUG-04): solo se edita un proyecto en Borrador; el admin puede en cualquier estado."""
+    message = 'Solo se puede editar un proyecto en estado Borrador.'
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        if _obtener_rol(request.user) == 'ADMIN':
+            return True
+        return getattr(obj, 'estado', None) == 'BORRADOR'

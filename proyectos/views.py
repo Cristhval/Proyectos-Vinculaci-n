@@ -10,7 +10,14 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET
 
-from core.permissions import IsCoordinadorOrAdmin, IsDocenteOrAbove, IsCreadorProyecto, puede_gestionar_proyecto
+from core.permissions import (
+	IsAdmin,
+	IsCoordinadorOrAdmin,
+	IsDocenteOrAbove,
+	IsCreadorProyecto,
+	ProyectoSoloBorradorEditable,
+	puede_gestionar_proyecto,
+)
 from core.utils import api_response
 
 from auditoria.utils import registrar_desde_request
@@ -118,10 +125,20 @@ class ProyectoViewSet(viewsets.ModelViewSet):
 		self.monitoreo_service = ProyectoMonitoreoService()
 
 	def get_permissions(self):
-		if self.action in ('create', 'update', 'partial_update'):
+		# BUG-02: crear/editar solo DOCENTE o ADMIN (IsCreadorProyecto ya excluye al DIRECTIVO).
+		if self.action == 'create':
 			return [IsCreadorProyecto()]
+		# BUG-04: además, solo se edita un proyecto en Borrador.
+		if self.action in ('update', 'partial_update'):
+			return [IsCreadorProyecto(), ProyectoSoloBorradorEditable()]
 		if self.action == 'destroy':
 			return [IsCoordinadorOrAdmin()]
+		# BUG-05: aprobar y rechazar solo coordinación o admin, nunca el responsable.
+		if self.action in ('aprobar', 'rechazar'):
+			return [IsCoordinadorOrAdmin()]
+		# BUG-06: cerrar y cancelar solo el admin.
+		if self.action in ('cerrar', 'cancelar'):
+			return [IsAdmin()]
 		return [IsAuthenticated()]
 
 	def get_serializer_class(self):
@@ -347,6 +364,11 @@ class ActividadViewSet(viewsets.ModelViewSet):
 		return [IsAuthenticated()]
 
 	def perform_create(self, serializer):
+		# BUG-09: un docente solo crea actividades en los proyectos de los que es responsable.
+		perfil = getattr(self.request.user, 'perfil', None)
+		proyecto = serializer.validated_data.get('proyecto')
+		if perfil is not None and perfil.rol == 'DOCENTE' and proyecto is not None and proyecto.responsable_id != perfil.pk:
+			raise PermissionDenied('Solo puedes crear actividades en los proyectos de los que eres responsable.')
 		actividad = serializer.save()
 		if actividad.responsable and actividad.responsable.user != self.request.user:
 			rol_path = actividad.responsable.rol.lower() if actividad.responsable.rol else 'estudiante'

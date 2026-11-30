@@ -3,11 +3,11 @@ from datetime import timedelta
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.filters import SearchFilter, OrderingFilter
 from django_filters.rest_framework import DjangoFilterBackend
 from django.utils import timezone
 
+from core.permissions import IsAdmin
 from .models import Auditoria
 from .serializers import AuditoriaSerializer
 
@@ -15,7 +15,8 @@ from .serializers import AuditoriaSerializer
 class AuditoriaViewSet(viewsets.ReadOnlyModelViewSet):
 	queryset = Auditoria.objects.select_related('usuario', 'usuario__user').defer('usuario__foto')
 	serializer_class = AuditoriaSerializer
-	permission_classes = [IsAuthenticated]
+	# BUG-12 / HU-24: la auditoría (incluidas las IP) solo la consulta el administrador.
+	permission_classes = [IsAdmin]
 	filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
 	filterset_fields = ['usuario', 'accion', 'entidad', 'entidad_id']
 	search_fields = [
