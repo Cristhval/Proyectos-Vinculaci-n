@@ -2,42 +2,44 @@ import type { ReactNode } from 'react'
 import {
   FolderKanban, Handshake, ClipboardCheck, BarChart3, ShieldCheck, Radio, ArrowRight,
 } from 'lucide-react'
+import Eyebrow from './Eyebrow'
+import TarjetaLanding from './TarjetaLanding'
 
 const FASES = [
   'Datos generales', 'Objetivos', 'Marco lógico', 'Actividades', 'Presupuesto', 'Participantes', 'Anexos',
 ]
 
-function Tarjeta({ icono, titulo, children, className = '' }: { icono: ReactNode; titulo: string; children: ReactNode; className?: string }) {
+function Tarjeta({ icono, titulo, children }: { icono: ReactNode; titulo: string; children: ReactNode }) {
   return (
-    <article className={`flex flex-col rounded-card border border-line bg-white p-6 transition-colors hover:border-line-strong ${className}`}>
-      <span className="mb-4 inline-flex h-9 w-9 items-center justify-center rounded-btn bg-bg-muted text-ink" aria-hidden="true">
+    <TarjetaLanding className="p-6">
+      <span className="tarjeta-landing__icono mb-4 inline-flex h-9 w-9 items-center justify-center rounded-btn bg-bg-muted text-ink" aria-hidden="true">
         {icono}
       </span>
       <h3 className="text-base font-semibold text-ink">{titulo}</h3>
       <div className="mt-2 text-sm leading-relaxed text-ink-muted">{children}</div>
-    </article>
+    </TarjetaLanding>
   )
 }
 
 export default function Modulos() {
   return (
-    <section id="modulos" className="bg-white py-20 md:py-28">
+    <section id="modulos" className="bg-bg-soft py-12 md:py-16">
       <div className="mx-auto max-w-6xl px-6">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-naranja">Módulos del sistema</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-ink md:text-4xl">
+          <Eyebrow>Módulos del sistema</Eyebrow>
+          <h2 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-ink md:text-4xl">
             Todo el proceso, en un mismo entorno
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-ink-muted">
+          <p className="mt-3 text-base leading-relaxed text-ink-muted">
             Cada módulo cubre una parte real del trabajo de vinculación y comparte usuarios, permisos y
             trazabilidad.
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Proyectos — tarjeta ancha con las 7 fases */}
-          <article className="flex flex-col rounded-card border border-line bg-white p-6 transition-colors hover:border-line-strong md:col-span-2">
-            <span className="mb-4 inline-flex h-9 w-9 items-center justify-center rounded-btn bg-ink text-white" aria-hidden="true">
+          <TarjetaLanding className="p-6 md:col-span-2">
+            <span className="tarjeta-landing__icono mb-4 inline-flex h-9 w-9 items-center justify-center rounded-btn bg-ink text-white" aria-hidden="true">
               <FolderKanban size={18} />
             </span>
             <h3 className="text-lg font-semibold text-ink">Proyectos</h3>
@@ -53,7 +55,7 @@ export default function Modulos() {
                 </li>
               ))}
             </ul>
-          </article>
+          </TarjetaLanding>
 
           <Tarjeta icono={<Handshake size={18} />} titulo="Convenios">
             Convenios marco y específicos con instituciones, con su vigencia, estado y renovación bajo control.
@@ -73,7 +75,7 @@ export default function Modulos() {
           </Tarjeta>
 
           {/* Monitoreo IoT — destacada, superficie oscura */}
-          <article className="flex flex-col justify-between rounded-card border border-ink/10 bg-ink p-6 text-white md:col-span-2 lg:col-span-3 lg:flex-row lg:items-center lg:gap-10">
+          <article className="group/iot flex flex-col justify-between rounded-card border border-ink/10 bg-ink p-6 text-white md:col-span-2 lg:col-span-3 lg:flex-row lg:items-center lg:gap-10">
             <div className="max-w-2xl">
               <span className="mb-4 inline-flex h-9 w-9 items-center justify-center rounded-btn bg-white/10 text-naranja" aria-hidden="true">
                 <Radio size={18} />
@@ -89,7 +91,7 @@ export default function Modulos() {
               className="mt-5 inline-flex shrink-0 items-center gap-2 rounded-btn border border-white/20 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-naranja/50 lg:mt-0"
             >
               Ver cómo funciona
-              <ArrowRight size={15} aria-hidden="true" />
+              <ArrowRight size={15} aria-hidden="true" className="transition-transform duration-200 group-hover/iot:translate-x-1 motion-reduce:transform-none" />
             </a>
           </article>
         </div>
