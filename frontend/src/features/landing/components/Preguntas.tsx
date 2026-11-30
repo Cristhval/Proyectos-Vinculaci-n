@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom'
 
 const PREGUNTAS = [
-  ['¿Quién puede usar el sistema?', 'Docentes, estudiantes, coordinación, directivos y personal de administración, según el rol asignado.'],
-  ['¿Cómo se solicita el acceso?', 'Puedes solicitarlo desde el formulario de registro. La habilitación depende de la validación institucional correspondiente.'],
-  ['¿Qué se puede registrar en un proyecto?', 'La formulación, sus actividades, participantes, presupuesto, evidencias, avances, informes y cierre.'],
-  ['¿El sistema incluye monitoreo ambiental?', 'Sí. El módulo IoT muestra lecturas de temperatura, humedad y CO₂ asociadas al seguimiento de un proyecto.'],
-  ['¿Dónde se consultan los reportes?', 'Los usuarios con permisos de consulta pueden revisar los reportes desde el módulo correspondiente.'],
+  ['¿Cómo accedo al sistema?', 'Con tu cuenta institucional @unl.edu.ec. Si todavía no tienes acceso, usa «Solicitar acceso» para pedir la habilitación.'],
+  ['¿Quién aprueba los proyectos?', 'La coordinación de vinculación revisa cada propuesta y la aprueba antes de que el proyecto pase a ejecución.'],
+  ['¿Cómo se registran los avances y las evidencias?', 'El estudiante registra los avances de cada actividad y adjunta las evidencias (fotografías, documentos o enlaces); el docente responsable los revisa y aprueba.'],
+  ['¿Qué es el monitoreo ambiental y quién lo activa?', 'Es el registro de temperatura, humedad y CO₂ mediante dispositivos IoT asociados a un proyecto. El docente responsable lo activa desde el seguimiento del proyecto.'],
 ]
 
 export default function Preguntas() {
