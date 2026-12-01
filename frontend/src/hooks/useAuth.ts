@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useAuthStore } from '@/store/authStore'
 import type { LoginRequest, LoginResponse } from '@/types/auth'
 import { DASHBOARD_BY_ROLE } from '@/lib/roles'
+import { reintentar, esErrorDeArranque } from '@/lib/reintentar'
 
 export { DASHBOARD_BY_ROLE } from '@/lib/roles'
 
@@ -39,7 +40,12 @@ export function useAuth() {
   /** Devuelve null si entra; si falla, el mensaje para mostrar en el formulario. */
   const login = useCallback(async (credentials: LoginRequest): Promise<string | null> => {
     try {
-      const { data } = await authApi.login(credentials)
+      // auth-service puede estar dormido (Render): se reintenta solo ante fallo
+      // de red, timeout o 5xx de gateway (502/503/504). No se reintenta un 500
+      // (el captcha podría haberse consumido) ni un 4xx (credenciales, 429).
+      const { data } = await reintentar(() => authApi.login(credentials), {
+        reintentable: esErrorDeArranque,
+      })
       await loginConTokens(data.data)
       return null
     } catch (err) {

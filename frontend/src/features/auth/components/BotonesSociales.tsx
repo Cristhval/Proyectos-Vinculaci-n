@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { authApi } from '@/api/auth'
 import { API, type ProveedorSocial } from '@/config/api'
+import { reintentar } from '@/lib/reintentar'
 
 export const NOMBRE_PROVEEDOR: Record<ProveedorSocial, string> = {
   google: 'Google',
@@ -10,6 +11,13 @@ export const NOMBRE_PROVEEDOR: Record<ProveedorSocial, string> = {
 
 /** Orden visual: GitHub a la izquierda, Google a la derecha. */
 const ORDEN: ProveedorSocial[] = ['github', 'google', 'facebook']
+
+/**
+ * Si auth-service no responde tras los reintentos, igual mostramos Google y
+ * GitHub: si alguno no estuviera configurado, el backend redirige con ?error=
+ * y el login muestra el mensaje correspondiente.
+ */
+const PROVEEDORES_POR_DEFECTO: ProveedorSocial[] = ['github', 'google']
 
 function LogoGitHub() {
   return (
@@ -32,29 +40,73 @@ function LogoGoogle() {
 
 const LOGO: Partial<Record<ProveedorSocial, ComponentType>> = { github: LogoGitHub, google: LogoGoogle }
 
-/** Muestra solo los proveedores que auth-service tiene configurados. */
+function Separador() {
+  return (
+    <div className="flex items-center gap-3 text-xs text-ink-light">
+      <span className="h-px flex-1 bg-line" />
+      o continúa con
+      <span className="h-px flex-1 bg-line" />
+    </div>
+  )
+}
+
+/** Dos botones en estado esqueleto mientras se consulta (o reintenta) auth-service. */
+function EsqueletoBotones() {
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-3" aria-hidden="true">
+      {[0, 1].map((i) => (
+        <div
+          key={i}
+          className="h-11 w-full animate-pulse rounded-btn border border-line bg-bg-soft"
+        />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Muestra los proveedores sociales configurados en auth-service.
+ *
+ * El servicio corre en Render y puede estar dormido (arranque en frío): por eso
+ * la consulta se reintenta y, mientras tanto, se muestra un esqueleto para que
+ * el diseño no salte. Si tras los reintentos sigue sin responder, se muestran
+ * Google y GitHub de todos modos (lista por defecto).
+ */
 export default function BotonesSociales() {
   const [proveedores, setProveedores] = useState<ProveedorSocial[]>([])
+  const [cargando, setCargando] = useState(true)
 
   useEffect(() => {
-    let activo = true
-    authApi.proveedores()
-      .then(({ data }) => {
-        if (activo) setProveedores(ORDEN.filter((p) => data.data.includes(p)))
+    const control = new AbortController()
+
+    reintentar(() => authApi.proveedores(), { senal: control.signal })
+      .then(({ data }) => setProveedores(ORDEN.filter((p) => data.data.includes(p))))
+      // Agotados los reintentos (o auth-service apagado): lista por defecto.
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setProveedores(PROVEEDORES_POR_DEFECTO)
       })
-      .catch(() => setProveedores([]))
-    return () => { activo = false }
+      .finally(() => {
+        if (!control.signal.aborted) setCargando(false)
+      })
+
+    return () => control.abort()
   }, [])
+
+  if (cargando) {
+    return (
+      <div className="mt-6">
+        <Separador />
+        <EsqueletoBotones />
+      </div>
+    )
+  }
 
   if (proveedores.length === 0) return null
 
   return (
     <div className="mt-6">
-      <div className="flex items-center gap-3 text-xs text-ink-light">
-        <span className="h-px flex-1 bg-line" />
-        o continúa con
-        <span className="h-px flex-1 bg-line" />
-      </div>
+      <Separador />
       <div className={`mt-4 grid gap-3 ${proveedores.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {proveedores.map((p) => {
           const Logo = LOGO[p]
