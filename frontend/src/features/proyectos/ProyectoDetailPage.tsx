@@ -869,7 +869,7 @@ export default function ProyectoDetailPage() {
       {/* ════════════════════════════════════════
           DOS COLUMNAS: contenido de la pestaña y datos clave
           ════════════════════════════════════════ */}
-      <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className={`mt-6 grid grid-cols-1 ${tab === 'dispositivos' ? 'gap-6' : 'gap-8 lg:grid-cols-[minmax(0,1fr)_300px]'}`}>
         <div className="min-w-0">
       {/* ════════════════════════════════════════
           TAB: INFORMACIÓN — ficha por secciones
