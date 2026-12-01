@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { LineChart, Plus, Power } from 'lucide-react'
+import { Plus, Power, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Bloque, Vacio } from '@/components/panel/Bloques'
-import { ActionIcon, Button, ConfirmModal, Table } from '@/components/ui'
+import { Button, ConfirmModal } from '@/components/ui'
 import { dispositivosApi, mensajeDeError } from '@/api/dispositivos'
 import { usePollingVisible } from '@/hooks/usePollingVisible'
 import { formatDateTime } from '@/lib/formatters'
 import type { Dispositivo, RegistrarDispositivoDatos, RespuestaConToken } from '@/types/iot'
 import DispositivoFormModal from './DispositivoFormModal'
-import EstadoConexionBadge from './EstadoConexionBadge'
+import FilaDispositivo from './FilaDispositivo'
+import TarjetaDispositivo from './TarjetaDispositivo'
 import MonitoreoDispositivo from './monitoreo/MonitoreoDispositivo'
 import TokenDispositivoModal from './TokenDispositivoModal'
 
@@ -27,22 +28,6 @@ interface Props {
 type Confirmacion = { tipo: 'baja' | 'regenerar'; dispositivo: Dispositivo } | null
 type TokenVisible = { token: string; identificador: string; titulo: string } | null
 
-const VARIABLES = (d: Dispositivo) => [
-  d.mide_temperatura && 'Temperatura',
-  d.mide_humedad && 'Humedad',
-  d.mide_co2 && 'CO₂',
-].filter(Boolean) as string[]
-
-function UltimaLectura({ iso }: { iso: string | null }) {
-  if (!iso) return <span className="text-xs text-ink-muted">Sin lecturas</span>
-  return (
-    <span className="block leading-tight">
-      <span className="block text-sm tabular-nums text-ink-texto">{formatDateTime(iso)}</span>
-      <span className="block text-xs text-ink-muted">{formatDistanceToNow(parseISO(iso), { addSuffix: true, locale: es })}</span>
-    </span>
-  )
-}
-
 export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGestionar }: Props) {
   const [dispositivos, setDispositivos] = useState<Dispositivo[]>([])
   const [cargando, setCargando] = useState(true)
@@ -53,13 +38,17 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
   const [procesando, setProcesando] = useState(false)
   const [tokenVisible, setTokenVisible] = useState<TokenVisible>(null)
   const [seleccionado, setSeleccionado] = useState<Dispositivo | null>(null)
+  const [ultimaActualizacion, setUltimaActualizacion] = useState<Date | null>(null)
   const montado = useRef(true)
 
   const cargar = useCallback(async (silencioso = false) => {
     if (!silencioso) setCargando(true)
     try {
       const { data } = await dispositivosApi.listar(proyectoId)
-      if (montado.current) setDispositivos(data.data)
+      if (montado.current) {
+        setDispositivos(data.data)
+        setUltimaActualizacion(new Date())
+      }
     } catch (err) {
       // En el refresco automático no se insiste con un toast cada minuto.
       if (!silencioso) toast.error(mensajeDeError(err, 'No se pudieron cargar los dispositivos.'))
@@ -132,85 +121,17 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
     }
   }
 
-  const columnas = [
-    {
-      key: 'identificador',
-      header: 'Identificador',
-      render: (d: Dispositivo) => (
-        <button
-          type="button"
-          onClick={() => setSeleccionado(d)}
-          className="font-mono text-xs font-medium text-ink underline-offset-2 hover:text-naranja hover:underline"
-        >
-          {d.identificador}
-        </button>
-      ),
-    },
-    {
-      key: 'nombre',
-      header: 'Nombre',
-      render: (d: Dispositivo) => (
-        <button type="button" onClick={() => setSeleccionado(d)} className="group block min-w-[10rem] text-left leading-tight">
-          <span className="block text-sm font-medium text-ink group-hover:text-naranja">{d.nombre}</span>
-          {d.descripcion && <span className="block max-w-xs truncate text-xs text-ink-muted" title={d.descripcion}>{d.descripcion}</span>}
-        </button>
-      ),
-    },
-    {
-      key: 'variables',
-      header: 'Mide',
-      render: (d: Dispositivo) => (
-        <span className="flex flex-wrap gap-1">
-          {VARIABLES(d).map((v) => (
-            <span key={v} className="rounded bg-bg-muted px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">{v}</span>
-          ))}
-        </span>
-      ),
-    },
-    {
-      key: 'estado',
-      header: 'Estado',
-      render: (d: Dispositivo) => <EstadoConexionBadge dispositivo={d} />,
-    },
-    {
-      key: 'ultima_lectura',
-      header: 'Última lectura',
-      render: (d: Dispositivo) => <UltimaLectura iso={d.ultima_lectura} />,
-    },
-    {
-      key: 'monitoreo',
-      header: '',
-      className: 'text-right',
-      render: (d: Dispositivo) => (
-        <button
-          type="button"
-          onClick={() => setSeleccionado(d)}
-          className="inline-flex items-center gap-1.5 rounded-btn border border-line bg-white px-2.5 py-1 text-[12px] font-medium text-ink transition-colors hover:bg-bg-soft"
-        >
-          <LineChart size={13} aria-hidden="true" /> Ver
-        </button>
-      ),
-    },
-    ...(puedeGestionar
-      ? [{
-          key: 'acciones',
-          header: 'Acciones',
-          className: 'text-right',
-          render: (d: Dispositivo) => (
-            <span className="inline-flex items-center gap-0.5">
-              <ActionIcon icon="editar" enabled={d.activo} onClick={() => abrirEdicion(d)}
-                tooltipActivo="Editar nombre y descripción" tooltipDeshabilitado="Dispositivo dado de baja" />
-              <ActionIcon icon="clave" enabled={d.activo} onClick={() => setConfirmacion({ tipo: 'regenerar', dispositivo: d })}
-                tooltipActivo="Regenerar token" tooltipDeshabilitado="Dispositivo dado de baja" />
-              <ActionIcon icon="eliminar" enabled={d.activo} onClick={() => setConfirmacion({ tipo: 'baja', dispositivo: d })}
-                tooltipActivo="Dar de baja" tooltipDeshabilitado="Ya está dado de baja" />
-            </span>
-          ),
-        }]
-      : []),
-  ]
-
   const hayDispositivos = dispositivos.length > 0
+  const enLinea = dispositivos.filter((d) => d.activo && d.estado_conexion === 'EN_LINEA').length
+  const fechaRelativa = (fecha: string | null) => fecha
+    ? formatDistanceToNow(parseISO(fecha), { addSuffix: true, locale: es })
+    : 'Sin lecturas'
+  const abrirMonitoreo = (dispositivo: Dispositivo) => setSeleccionado(dispositivo)
+  const menuAcciones = (dispositivo: Dispositivo) => ({
+    onEditar: () => abrirEdicion(dispositivo),
+    onRegenerarToken: () => setConfirmacion({ tipo: 'regenerar', dispositivo }),
+    onDarDeBaja: () => setConfirmacion({ tipo: 'baja', dispositivo }),
+  })
 
   // Vista de monitoreo del dispositivo elegido; se mantiene fresco con el sondeo de la lista.
   const seleccionadoActual = seleccionado
@@ -242,11 +163,23 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
 
       {(monitoreoActivo || cargando || hayDispositivos) && (
         <Bloque titulo="Dispositivos IoT">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
-            <p className="text-xs text-ink-muted">
-              {cargando ? 'Cargando…' : `${dispositivos.length} dispositivo${dispositivos.length === 1 ? '' : 's'}`}
-              {' · El estado se actualiza cada minuto.'}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2 text-[13px] text-ink-muted">
+              <span className="font-medium text-ink">
+                {cargando
+                  ? 'Cargando dispositivos…'
+                  : `${dispositivos.length} dispositivo${dispositivos.length === 1 ? '' : 's'} · ${enLinea} en línea`}
+              </span>
+              {ultimaActualizacion && (
+                <span
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-muted"
+                  title={`Última actualización: ${formatDateTime(ultimaActualizacion.toISOString())}`}
+                  aria-label={`Última actualización: ${formatDateTime(ultimaActualizacion.toISOString())}`}
+                >
+                  <RefreshCw size={13} aria-hidden="true" />
+                </span>
+              )}
+            </div>
             {puedeGestionar && monitoreoActivo && (
               <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={abrirRegistro}>
                 Registrar dispositivo
@@ -259,8 +192,73 @@ export default function DispositivosTab({ proyectoId, monitoreoActivo, puedeGest
               : 'Este proyecto aún no tiene dispositivos registrados.'}
             />
           ) : (
-            <div className="p-3">
-              <Table columns={columnas} data={dispositivos} keyExtractor={(d) => d.id} loading={cargando} />
+              <div className="p-3 sm:p-4">
+                {cargando ? (
+                  <>
+                    <div className="hidden space-y-2 lg:block" aria-busy="true" aria-label="Cargando dispositivos">
+                      {[0, 1, 2].map((fila) => (
+                        <div key={fila} className="h-[60px] animate-pulse rounded-md bg-bg-soft motion-reduce:animate-none" />
+                      ))}
+                    </div>
+                    <div className="space-y-2 lg:hidden" aria-busy="true" aria-label="Cargando dispositivos">
+                      {[0, 1, 2].map((fila) => (
+                        <div key={fila} className="h-28 animate-pulse rounded-lg bg-bg-soft motion-reduce:animate-none" />
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="hidden overflow-hidden rounded-lg border border-line lg:block">
+                      <table className="w-full table-fixed border-collapse">
+                        <colgroup>
+                          <col className="w-[23%]" />
+                          <col className="w-[18%]" />
+                          <col className="w-[16%]" />
+                          <col className="w-[21%]" />
+                          <col className="w-[22%]" />
+                        </colgroup>
+                        <thead className="border-b border-line bg-bg-soft">
+                          <tr>
+                            {['Dispositivo', 'Variables', 'Estado', 'Última lectura', 'Acciones'].map((titulo, indice) => (
+                              <th
+                                key={titulo}
+                                scope="col"
+                                className={`px-3 py-2.5 text-left text-[13px] font-semibold normal-case text-ink-muted ${indice === 4 ? 'text-right' : ''}`}
+                              >
+                                {titulo}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dispositivos.map((dispositivo) => (
+                            <FilaDispositivo
+                              key={dispositivo.id}
+                              dispositivo={dispositivo}
+                              puedeGestionar={puedeGestionar}
+                              fechaRelativa={fechaRelativa}
+                              onAbrir={() => abrirMonitoreo(dispositivo)}
+                              {...menuAcciones(dispositivo)}
+                            />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <ul className="space-y-2 lg:hidden">
+                      {dispositivos.map((dispositivo) => (
+                        <li key={dispositivo.id}>
+                          <TarjetaDispositivo
+                            dispositivo={dispositivo}
+                            puedeGestionar={puedeGestionar}
+                            fechaRelativa={fechaRelativa}
+                            onAbrir={() => abrirMonitoreo(dispositivo)}
+                            {...menuAcciones(dispositivo)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
             </div>
           )}
         </Bloque>

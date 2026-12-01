@@ -5,7 +5,7 @@ import type { Dispositivo, EstadoConexion } from '@/types/iot'
 const ESTILOS: Record<EstadoConexion | 'BAJA', { caja: string; punto: string; texto: string; pulso?: boolean }> = {
   EN_LINEA: { caja: 'bg-emerald-50 text-emerald-700', punto: 'bg-emerald-500', texto: 'En línea', pulso: true },
   SIN_CONEXION: { caja: 'bg-slate-100 text-slate-600', punto: 'bg-slate-400', texto: 'Sin conexión' },
-  PENDIENTE: { caja: 'bg-amber-50 text-amber-700', punto: 'bg-amber-500', texto: 'Pendiente de primera lectura' },
+  PENDIENTE: { caja: 'bg-amber-50 text-amber-700', punto: 'bg-amber-500', texto: 'Pendiente' },
   BAJA: { caja: 'bg-red-50 text-red-700', punto: 'bg-red-500', texto: 'Dado de baja' },
 }
 
