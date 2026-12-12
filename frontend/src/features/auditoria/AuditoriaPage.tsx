@@ -1,22 +1,28 @@
 import { useEffect, useState, useCallback } from 'react'
+import InsigniaEstado from '@/components/ui/InsigniaEstado'
 import { SkeletonTabla } from '@/components/ui/Skeleton'
 import {
   Search, Filter, RotateCcw, Download, ShieldCheck,
-  X, ChevronLeft, ChevronRight, ChevronDown,
-  ExternalLink, Users, AlertTriangle, Zap, Info, Activity,
+  X, ChevronDown, Calendar, Clock, User,
+  Users, AlertTriangle, Zap, Info, Activity,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import toast from 'react-hot-toast'
-import { clsx } from 'clsx'
+import { insigniaDe } from '@/lib/estados'
 import { auditoriaApi } from '@/api/auditoria'
 import type { Auditoria, TipoAccion } from '@/types/auditoria'
 import type { AuditoriaStats } from '@/api/auditoria'
-import { ROL_AVATAR_STYLES, ROL_LABELS } from '@/lib/constants'
+import { ROL_LABELS } from '@/lib/constants'
 import { showSuccess, showError } from '@/components/ui/Toast'
 import Tooltip from '@/components/ui/Tooltip'
 import Modal from '@/components/ui/Modal'
+import Pildora from '@/components/ui/Pildora'
+import BotonCopiar from '@/components/ui/BotonCopiar'
+import BotonActualizar from '@/components/ui/BotonActualizar'
+import Paginacion from '@/components/ui/Paginacion'
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from '@/components/ui/CampoForm'
 import { Metrica as StatCard, claseResumen } from '@/components/panel/Metricas'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
@@ -79,60 +85,27 @@ interface AccionStyle {
 }
 
 const ACCION_CONFIG: Record<TipoAccion, AccionStyle> = {
-  CREAR:          { label: 'Crear',          bg: 'bg-[#DCFCE7]', text: 'text-[#15803D]', dot: 'bg-[#16A34A]', pulse: true,  pulseColor: 'bg-[#16A34A]' },
-  ACTUALIZAR:     { label: 'Actualizar',     bg: 'bg-[#DBEAFE]', text: 'text-[#1D4ED8]', dot: 'bg-[#2563EB]', pulse: true,  pulseColor: 'bg-[#2563EB]' },
-  ELIMINAR:       { label: 'Eliminar',       bg: 'bg-[#FEE2E2]', text: 'text-[#B91C1C]', dot: 'bg-[#DC2626]', pulse: false },
-  APROBAR:        { label: 'Aprobar',        bg: 'bg-[#16A34A]', text: 'text-white',     dot: 'bg-white',     pulse: false },
-  RECHAZAR:       { label: 'Rechazar',       bg: 'bg-[#DC2626]', text: 'text-white',     dot: 'bg-white',     pulse: false },
-  INICIAR_SESION: { label: 'Iniciar sesión', bg: 'bg-[#F3F4F6]', text: 'text-[#4B5563]', dot: 'bg-[#9CA3AF]', pulse: false },
+  CREAR:          { label: 'Crear',          ...insigniaDe('exito') },
+  ACTUALIZAR:     { label: 'Actualizar',     ...insigniaDe('info') },
+  ELIMINAR:       { label: 'Eliminar',       ...insigniaDe('peligro') },
+  APROBAR:        { label: 'Aprobar',        ...insigniaDe('exito') },
+  RECHAZAR:       { label: 'Rechazar',       ...insigniaDe('atencion') },
+  INICIAR_SESION: { label: 'Iniciar sesión', ...insigniaDe('neutro') },
 }
 
-const ENTIDAD_BADGE_STYLE: AccionStyle = {
-  bg: 'bg-[#F3F4F6]',
-  text: 'text-[#6B7280]',
-  dot: 'bg-[#9CA3AF]',
-  pulse: false,
-  label: '',
-}
+const ENTIDAD_BADGE_STYLE: AccionStyle = { ...insigniaDe('archivo'), label: '' }
 
 function AccionBadge({ accion }: { accion: TipoAccion }) {
-  const cfg = ACCION_CONFIG[accion]
-  if (!cfg) return null
-  return (
-    <span
-      className={clsx(
-        'inline-flex items-center justify-center gap-1.5 min-w-[130px] px-2 py-0.5 text-[10px] font-semibold rounded-md whitespace-nowrap',
-        cfg.bg,
-        cfg.text,
-      )}
-    >
-      <span className="relative flex h-2 w-2 shrink-0">
-        {cfg.pulse && cfg.pulseColor && (
-          <span className={clsx('animate-ping absolute inline-flex h-full w-full rounded-full opacity-75', cfg.pulseColor)} />
-        )}
-        <span className={clsx('relative inline-flex rounded-full h-2 w-2', cfg.pulse ? cfg.pulseColor : cfg.dot)} />
-      </span>
-      {cfg.label}
-    </span>
-  )
+  // Acciones nuevas que aún no tienen estilo propio: insignia neutra con su nombre legible.
+  const cfg = ACCION_CONFIG[accion] ?? {
+    ...insigniaDe('neutro'),
+    label: String(accion).charAt(0) + String(accion).slice(1).toLowerCase().replace(/_/g, ' '),
+  }
+  return <InsigniaEstado ancho="w-[104px]" fondo={cfg.bg} texto={cfg.text} etiqueta={cfg.label} />
 }
 
 function EntidadBadge({ nombre }: { nombre: string }) {
-  const label = ENTIDAD_LABELS[nombre] || nombre
-  return (
-    <span
-      className={clsx(
-        'inline-flex items-center justify-center gap-1.5 min-w-[130px] px-2 py-0.5 text-[10px] font-semibold rounded-md whitespace-nowrap',
-        ENTIDAD_BADGE_STYLE.bg,
-        ENTIDAD_BADGE_STYLE.text,
-      )}
-    >
-      <span className="relative flex h-2 w-2 shrink-0">
-        <span className={clsx('relative inline-flex rounded-full h-2 w-2', ENTIDAD_BADGE_STYLE.dot)} />
-      </span>
-      {label}
-    </span>
-  )
+  return <InsigniaEstado ancho="w-[104px]" fondo={ENTIDAD_BADGE_STYLE.bg} texto={ENTIDAD_BADGE_STYLE.text} etiqueta={ENTIDAD_LABELS[nombre] || nombre} />
 }
 
 function generarDetalle(row: Auditoria): string {
@@ -274,7 +247,6 @@ export default function AuditoriaPage() {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
 
@@ -282,12 +254,14 @@ export default function AuditoriaPage() {
     <div className="space-y-6">
       {/* ═══════════════ HEADER ═══════════════ */}
       <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <div className="flex items-center gap-2 mb-1">
           <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight leading-tight">
             Registro de Auditoría
           </h1>
           {!statsLoading && (
-            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-bg-soft text-ink-muted border border-line">
+            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-naranja-suave text-naranja-hover">
               {stats.total} en total
             </span>
           )}
@@ -295,9 +269,12 @@ export default function AuditoriaPage() {
         <p className="text-sm text-ink-muted max-w-xl">
           Trazabilidad completa de todas las acciones realizadas en el sistema
         </p>
-        <div className="mt-4 flex items-start gap-3 px-4 py-3 bg-[#EFF6FF] border-l-[3px] border-[#2563EB] rounded-r-lg">
-          <Info size={16} className="text-[#2563EB] flex-shrink-0 mt-0.5" strokeWidth={2.5} />
-          <p className="text-sm text-[#1E40AF]">
+        </div>
+          <BotonActualizar onActualizar={() => Promise.all([loadRegistros(), loadStats()])} mensaje="Registro de auditoría actualizado" />
+        </div>
+        <div className="mt-4 flex items-start gap-3 px-4 py-3 bg-[#F3F6FA] border-l-[3px] border-naranja rounded-r-lg">
+          <Info size={16} className="text-naranja flex-shrink-0 mt-0.5" strokeWidth={2.2} />
+          <p className="text-[13px] text-ink-muted">
             Este registro es de solo lectura. Todas las acciones del sistema quedan registradas automáticamente para garantizar la trazabilidad institucional según el RNF-02.
           </p>
         </div>
@@ -428,7 +405,7 @@ export default function AuditoriaPage() {
             </button>
             <button
               onClick={handleExportar}
-              className="inline-flex items-center justify-center gap-2 h-9 px-4 text-sm font-semibold rounded-btn bg-ink text-white hover:bg-ink-deep shadow-sm shadow-emerald-600/20 btn-glow transition-all"
+              className="inline-flex items-center justify-center gap-2 h-9 px-4 text-sm font-semibold rounded-btn bg-naranja text-white hover:bg-naranja-hover transition-all"
             >
               <Download size={14} strokeWidth={2.5} />
               Exportar
@@ -459,7 +436,7 @@ export default function AuditoriaPage() {
           <div className="w-full overflow-x-auto">
             <table className="w-full text-sm table-fixed min-w-[640px]">
               <thead>
-                <tr className="bg-bg-soft/60 border-b border-line">
+                <tr className="border-b border-line">
                   <Th style={{ width: 170 }}>Fecha y hora</Th>
                   <Th style={{ width: 220 }}>Usuario</Th>
                   <Th style={{ width: 140 }}>Acción</Th>
@@ -476,24 +453,25 @@ export default function AuditoriaPage() {
                     <tr
                       key={row.id}
                       onClick={() => setRegistroSeleccionado(row)}
-                      className="group hover:bg-emerald-50/40 transition-colors duration-150 cursor-pointer"
+                      className="group hover:bg-bg-soft transition-colors duration-150 cursor-pointer"
                     >
                       <td className="px-4 py-3.5 align-middle">
-                        <div className="flex flex-col gap-0.5 leading-tight">
-                          <span className="text-[13px] font-medium text-ink tabular-nums">{formatDatePart(row.creado_en)}</span>
-                          <span className="text-[11px] text-ink-muted tabular-nums">{formatTimePart(row.creado_en)}</span>
+                        <div className="flex flex-col items-start gap-1">
+                          <Pildora icono={Calendar} ancho="w-[104px]">{formatDatePart(row.creado_en)}</Pildora>
+                          <Pildora icono={Clock} ancho="w-[104px]">{formatTimePart(row.creado_en)}</Pildora>
                         </div>
                       </td>
                       <td className="px-4 py-3.5 align-middle overflow-hidden">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 ring-1 ring-white shadow-sm ${ROL_AVATAR_STYLES[rol] || 'bg-gradient-to-br from-slate-500 to-slate-700 text-white'}`}>
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center text-[10.5px] font-semibold flex-shrink-0 bg-slate-100 text-slate-600">
                             {initials}
                           </div>
                           <div className="min-w-0 overflow-hidden">
                             <p className="font-semibold text-ink truncate text-[13px]" title={row.usuario_nombre || 'Sistema'}>
                               {row.usuario_nombre || 'Sistema'}
                             </p>
-                            <p className="text-[11px] text-ink-muted truncate">
+                            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted truncate">
+                              <User size={10} strokeWidth={2} className="shrink-0 text-naranja" />
                               {rol ? (ROL_LABELS[rol] || rol) : '—'}
                             </p>
                           </div>
@@ -507,7 +485,7 @@ export default function AuditoriaPage() {
                       </td>
                       <td className="px-4 py-3.5 align-middle overflow-hidden">
                         <Tooltip content={detalle} disabled={detalle.length <= 90} maxWidth={400}>
-                          <p className="text-[13px] text-ink-muted block truncate group-hover:text-emerald-700 transition-colors">
+                          <p className="text-[13px] text-ink-muted block truncate group-hover:text-ink transition-colors">
                             {detalle.length > 90 ? detalle.substring(0, 87) + '...' : detalle}
                           </p>
                         </Tooltip>
@@ -520,41 +498,19 @@ export default function AuditoriaPage() {
           </div>
         )}
 
-        {/* ═══════════════ PAGINACIÓN ═══════════════ */}
-        {total > 0 && !loading && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-line bg-bg-soft/30">
-            <div className="flex items-center gap-2 text-sm text-ink-muted">
-              <span className="text-xs">Filas por página</span>
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}
-                className="h-9 px-3 pr-8 border border-line bg-white text-sm text-ink rounded-btn focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink appearance-none bg-no-repeat"
-                style={{ backgroundImage: "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5'%3e%3cpath d='M6 9l6 6 6-6'/%3e%3c/svg%3e\")", backgroundPosition: "right 0.625rem center" }}
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-              <span className="hidden sm:inline ml-2 text-xs">
-                {from}–{to} de <span className="font-semibold text-ink">{total}</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <PageButton onClick={() => setPage(1)} disabled={page === 1} iconOnly>«</PageButton>
-              <PageButton onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} iconOnly>
-                <ChevronLeft size={14} />
-              </PageButton>
-              <span className="px-3 h-9 inline-flex items-center text-sm font-medium text-ink bg-white border border-line rounded-btn">
-                {page} <span className="text-ink-muted">/ {totalPages}</span>
-              </span>
-              <PageButton onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} iconOnly>
-                <ChevronRight size={14} />
-              </PageButton>
-              <PageButton onClick={() => setPage(totalPages)} disabled={page === totalPages} iconOnly>»</PageButton>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* ═══════════════ PAGINACIÓN ═══════════════ */}
+      {total > 0 && !loading && (
+        <Paginacion
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          opciones={PAGE_SIZE_OPTIONS}
+          onPage={setPage}
+          onPageSize={(n) => { setPageSize(n); setPage(1) }}
+        />
+      )}
 
       {/* ═══════════════ MODAL DETALLE ═══════════════ */}
       <Modal
@@ -573,15 +529,14 @@ export default function AuditoriaPage() {
                     setRegistroSeleccionado(null)
                   }
                 }}
-                className="inline-flex items-center justify-center gap-2 h-9 px-4 text-sm font-semibold rounded-btn bg-ink text-white hover:bg-ink/90 transition-all"
+                className={BOTON_PRINCIPAL}
               >
-                <ExternalLink size={14} />
                 Ver {ENTIDAD_LABELS[registroSeleccionado.entidad] || registroSeleccionado.entidad}
               </button>
             )}
             <button
               onClick={() => setRegistroSeleccionado(null)}
-              className="inline-flex items-center justify-center gap-2 h-9 px-4 text-sm font-medium rounded-btn border border-line bg-white text-ink hover:bg-bg-soft transition-all"
+              className={BOTON_CANCELAR}
             >
               Cerrar
             </button>
@@ -602,34 +557,12 @@ export default function AuditoriaPage() {
 
 function Th({ children, style, className = '' }: { children: React.ReactNode; style?: React.CSSProperties; className?: string }) {
   return (
-    <th className={`px-4 py-2.5 text-left text-[11px] font-semibold text-ink-muted uppercase tracking-wider whitespace-nowrap ${className}`} style={style}>
+    <th className={`px-4 py-2.5 text-left text-[11px] font-semibold text-ink uppercase tracking-wider whitespace-nowrap ${className}`} style={style}>
       {children}
     </th>
   )
 }
 
-
-function PageButton({
-  children,
-  onClick,
-  disabled,
-  iconOnly,
-}: {
-  children: React.ReactNode
-  onClick: () => void
-  disabled?: boolean
-  iconOnly?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center ${iconOnly ? 'w-9 h-9' : 'h-9 px-3'} text-sm font-medium rounded-btn border border-line bg-white text-ink hover:bg-bg-soft disabled:opacity-40 disabled:cursor-not-allowed transition-colors`}
-    >
-      {children}
-    </button>
-  )
-}
 
 function SelectInput({
   value,
@@ -701,19 +634,22 @@ function RegistroDetalle({ registro }: { registro: Auditoria }) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <p className="text-xs font-medium text-ink-muted mb-1">Fecha y hora</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">Fecha y hora</p>
           <p className="text-sm font-medium text-ink">{formatFechaCompleta(registro.creado_en)}</p>
         </div>
         <div>
-          <p className="text-xs font-medium text-ink-muted mb-1">IP Address</p>
-          <p className="text-sm font-mono text-ink">{registro.ip_address || '—'}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">IP Address</p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm text-ink tabular-nums">{registro.ip_address || '—'}</p>
+            {registro.ip_address && <BotonCopiar valor={registro.ip_address} etiqueta="IP" />}
+          </div>
         </div>
       </div>
 
       <div>
-        <p className="text-xs font-medium text-ink-muted mb-2">Usuario</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-2">Usuario</p>
         <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ring-1 ring-white shadow-sm ${ROL_AVATAR_STYLES[rol] || 'bg-gradient-to-br from-slate-500 to-slate-700 text-white'}`}>
+          <div className="w-10 h-10 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0 bg-slate-100 text-slate-600">
             {initials}
           </div>
           <div>
@@ -725,23 +661,30 @@ function RegistroDetalle({ registro }: { registro: Auditoria }) {
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <p className="text-xs font-medium text-ink-muted mb-2">Acción</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-2">Acción</p>
           <AccionBadge accion={registro.accion} />
         </div>
         <div>
-          <p className="text-xs font-medium text-ink-muted mb-2">Entidad afectada</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-2">Entidad afectada</p>
           <EntidadBadge nombre={registro.entidad} />
         </div>
       </div>
 
       <div>
-        <p className="text-xs font-medium text-ink-muted mb-1">ID de la entidad</p>
-        <p className="text-sm font-mono text-ink">{registro.entidad_id ? `#${registro.entidad_id}` : '—'}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">ID de la entidad</p>
+        {registro.entidad_id ? (
+          <div className="flex items-center gap-1">
+            <Pildora>{registro.entidad_id}</Pildora>
+            <BotonCopiar valor={String(registro.entidad_id)} etiqueta="ID" />
+          </div>
+        ) : (
+          <p className="text-sm text-ink">—</p>
+        )}
       </div>
 
       <div>
-        <p className="text-xs font-medium text-ink-muted mb-1">Detalle completo</p>
-        <p className="text-sm text-ink bg-bg-soft p-3 rounded-lg">{detalle}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">Detalle completo</p>
+        <p className="text-sm text-ink bg-[#F3F6FA] p-3 rounded-lg">{detalle}</p>
       </div>
     </div>
   )

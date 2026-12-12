@@ -111,8 +111,8 @@ export default {
       },
       borderRadius: {
         'card': '10px',
-        /* Radio único de botones y campos del sistema. */
-        'btn': '8px',
+        /* Radio único de botones y campos del sistema: rectangulares (sello del sistema). */
+        'btn': '0px',
       },
       fontSize: {
         '2xs': ['0.65rem', { lineHeight: '1rem' }],

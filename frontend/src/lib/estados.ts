@@ -1,27 +1,42 @@
 /**
- * Paleta única de insignias de estado. Todas las insignias (proyectos, convenios, actividades,
- * prioridades y roles) usan estos tonos suaves: fondo claro, texto fuerte y un punto de color.
- * Así un mismo estado se ve igual en cualquier pantalla.
+ * Paleta única de insignias de estado: burbuja con fondo suave del tono y texto del mismo color.
+ * Todas las insignias (proyectos, convenios, actividades, prioridades, alertas y auditoría) salen de aquí.
  */
-export type TonoEstado = 'neutro' | 'info' | 'revision' | 'exito' | 'atencion' | 'cierre' | 'peligro'
+export type TonoEstado = 'neutro' | 'info' | 'revision' | 'exito' | 'atencion' | 'cierre' | 'archivo' | 'peligro'
 
 export interface EstiloTono {
   fondo: string
   texto: string
   borde: string
   punto: string
-  /** Color del punto en hex (para estilos en línea o SVG). */
+  /** Color fuerte del tono en hex (gráficos y estilos en línea). */
   hex: string
 }
 
+/* Clases escritas completas para que Tailwind las detecte. */
 export const TONOS_ESTADO: Record<TonoEstado, EstiloTono> = {
-  neutro: { fondo: 'bg-bg-muted', texto: 'text-ink-muted', borde: 'border-line', punto: 'bg-ink-light', hex: '#94A3B8' },
-  info: { fondo: 'bg-indigo-50', texto: 'text-ink', borde: 'border-indigo-200', punto: 'bg-ink', hex: '#14213A' },
-  revision: { fondo: 'bg-amber-50', texto: 'text-amber-800', borde: 'border-amber-100', punto: 'bg-amber-500', hex: '#F59E0B' },
-  exito: { fondo: 'bg-emerald-50', texto: 'text-emerald-700', borde: 'border-emerald-100', punto: 'bg-emerald-600', hex: '#059669' },
-  atencion: { fondo: 'bg-naranja-suave', texto: 'text-naranja-hover', borde: 'border-accent-muted', punto: 'bg-naranja', hex: '#E85A3C' },
-  cierre: { fondo: 'bg-indigo-100', texto: 'text-ink-deep', borde: 'border-indigo-200', punto: 'bg-ink-deep', hex: '#0D1628' },
-  peligro: { fondo: 'bg-red-50', texto: 'text-red-700', borde: 'border-red-100', punto: 'bg-status-error', hex: '#DC2626' },
+  // Borrador, pendiente
+  neutro: { fondo: 'bg-[#CBD5E1]', texto: 'text-[#1E293B]', borde: 'border-[#CBD5E1]', punto: 'bg-[#1E293B]', hex: '#1E293B' },
+  // En ejecución / en proceso (azul del sistema)
+  info: { fondo: 'bg-[#C3D3EE]', texto: 'text-[#1A3563]', borde: 'border-[#C3D3EE]', punto: 'bg-[#1A3563]', hex: '#1A3563' },
+  // En revisión (naranja del sistema)
+  revision: { fondo: 'bg-[#FFCDBD]', texto: 'text-[#C2381A]', borde: 'border-[#FFCDBD]', punto: 'bg-[#C2381A]', hex: '#C2381A' },
+  // Aprobado, vigente, completado
+  exito: { fondo: 'bg-[#B4EBC8]', texto: 'text-[#0F6B32]', borde: 'border-[#B4EBC8]', punto: 'bg-[#0F6B32]', hex: '#0F6B32' },
+  // En suspensión (ámbar)
+  atencion: { fondo: 'bg-[#FCDC6E]', texto: 'text-[#7C3A0A]', borde: 'border-[#FCDC6E]', punto: 'bg-[#7C3A0A]', hex: '#7C3A0A' },
+  // Finalizado (azul marino sólido)
+  cierre: { fondo: 'bg-[#14213A]', texto: 'text-[#FFFFFF]', borde: 'border-[#14213A]', punto: 'bg-[#14213A]', hex: '#14213A' },
+  // Cerrado, cancelado sin alarma
+  archivo: { fondo: 'bg-[#94A3B8]', texto: 'text-[#FFFFFF]', borde: 'border-[#94A3B8]', punto: 'bg-[#64748B]', hex: '#64748B' },
+  // Cancelado, vencido, atrasado
+  peligro: { fondo: 'bg-[#FCB9B9]', texto: 'text-[#A31515]', borde: 'border-[#FCB9B9]', punto: 'bg-[#A31515]', hex: '#A31515' },
+}
+
+/** Insignia lista para usar (fondo, texto y punto) a partir de un tono. */
+export function insigniaDe(t: TonoEstado) {
+  const e = TONOS_ESTADO[t]
+  return { bg: e.fondo, text: e.texto, dot: e.punto, pulse: false as boolean, pulseColor: undefined as string | undefined }
 }
 
 export const TONO_ESTADO_PROYECTO: Record<string, TonoEstado> = {
@@ -31,7 +46,7 @@ export const TONO_ESTADO_PROYECTO: Record<string, TonoEstado> = {
   EN_EJECUCION: 'info',
   EN_SUSPENSION: 'atencion',
   FINALIZADO: 'cierre',
-  CERRADO: 'neutro',
+  CERRADO: 'archivo',
   CANCELADO: 'peligro',
 }
 
@@ -50,7 +65,7 @@ export const TONO_ESTADO_ACTIVIDAD: Record<string, TonoEstado> = {
   EN_PROCESO: 'info',
   COMPLETADA: 'exito',
   ATRASADA: 'peligro',
-  CANCELADA: 'neutro',
+  CANCELADA: 'archivo',
 }
 
 export const TONO_PRIORIDAD: Record<string, TonoEstado> = {

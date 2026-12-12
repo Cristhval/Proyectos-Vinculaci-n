@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
+import InsigniaEstado from '@/components/ui/InsigniaEstado'
 import { SkeletonTabla } from '@/components/ui/Skeleton'
-import { clsx } from 'clsx'
 import { useNavigate } from 'react-router-dom'
 import {
-  Plus, Search, X, Handshake, Filter, RotateCcw, ChevronLeft, ChevronRight,
+  Plus, Search, X, Handshake, Filter, RotateCcw,
   ChevronDown, Clock, ClipboardCheck, AlertCircle, FileText,
-  Eye, Pencil, Trash2, Link2, Building2, ArrowUpRight,
+  Link2, Building2, Tag, Calendar,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { conveniosApi } from '@/api/convenios'
@@ -14,9 +14,15 @@ import { useAuthStore } from '@/store/authStore'
 import { usePermissions } from '@/hooks/usePermissions'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import Tooltip from '@/components/ui/Tooltip'
+import ActionIcon from '@/components/ui/ActionIcon'
+import Pildora from '@/components/ui/Pildora'
+import BotonCopiar from '@/components/ui/BotonCopiar'
+import BotonActualizar from '@/components/ui/BotonActualizar'
+import Paginacion from '@/components/ui/Paginacion'
+import Tendencia, { compararPeriodos, fechasRecientes, type DatosTendencia } from '@/components/ui/Tendencia'
 import {
   ESTADO_CONVENIO_LABELS, ESTADO_CONVENIO_BADGE,
-  TIPO_CONVENIO_LABELS, TIPO_CONVENIO_COLORS,
+  TIPO_CONVENIO_LABELS,
 } from '@/lib/constants'
 import { formatDate } from '@/lib/formatters'
 import type { Convenio } from '@/types/convenios'
@@ -59,21 +65,6 @@ function getInitials(name: string): string {
   return (parts[0]![0]! + (parts[1]?.[0] ?? '')).toUpperCase()
 }
 
-function institucionColor(name: string): string {
-  const palettes = [
-    'from-indigo-500 to-violet-600',
-    'from-emerald-500 to-teal-600',
-    'from-sky-500 to-blue-600',
-    'from-rose-500 to-pink-600',
-    'from-slate-600 to-slate-800',
-    'from-cyan-500 to-blue-600',
-    'from-fuchsia-500 to-purple-600',
-    'from-teal-500 to-cyan-600',
-  ]
-  let hash = 0
-  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0
-  return palettes[hash % palettes.length]!
-}
 
 export default function ConveniosListPage() {
   const navigate = useNavigate()
@@ -97,6 +88,7 @@ export default function ConveniosListPage() {
 
   const [stats, setStats] = useState<Stats>({ total: 0, vigentes: 0, porVencer: 0, vencidos: 0 })
   const [statsLoading, setStatsLoading] = useState(true)
+  const [tendencia, setTendencia] = useState<DatosTendencia | null>(null)
 
   const [deleteId, setDeleteId] = useState<number | null>(null)
 
@@ -167,6 +159,11 @@ export default function ConveniosListPage() {
       void borradores
       void enRevision
       setStats({ total, vigentes, porVencer, vencidos })
+      // Tendencia: convenios registrados en las últimas 4 semanas frente a las 4 anteriores.
+      const { todas } = await fechasRecientes((pagina) =>
+        conveniosApi.list({ page: String(pagina), page_size: '100', ordering: '-creado_en' }).then((r) => r.data),
+      )
+      setTendencia(compararPeriodos(todas))
     } catch {
       /* silencioso */
     } finally {
@@ -241,7 +238,6 @@ export default function ConveniosListPage() {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
 
@@ -302,23 +298,26 @@ export default function ConveniosListPage() {
   return (
     <div className="space-y-6">
       {/* ═══════════════ HEADER ═══════════════ */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <div className="flex items-center gap-2 mb-1">
           <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight leading-tight">
             {rol === 'ADMIN' || rol === 'COORDINADOR' ? 'Convenios' : 'Mis convenios'}
           </h1>
           {!statsLoading && (
-            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-bg-soft text-ink-muted border border-line">
+            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-naranja-suave text-naranja-hover">
               {stats.total} en total
             </span>
           )}
         </div>
         <p className="text-sm text-ink-muted max-w-xl">{subtitle}</p>
       </div>
+        <BotonActualizar onActualizar={() => Promise.all([loadConvenios(), loadStats()])} mensaje="Lista de convenios actualizada" />
+      </div>
 
       {/* ═══════════════ STATS ═══════════════ */}
       <div className={claseResumen}>
-        <StatCard label="Total convenios" value={stats.total} icon={Handshake} accent="indigo" loading={statsLoading} />
+        <StatCard label="Total convenios" value={stats.total} icon={Handshake} accent="indigo" loading={statsLoading} extra={tendencia && <Tendencia datos={tendencia} que="Convenios registrados" />} />
         <StatCard label="Vigentes" value={stats.vigentes} icon={ClipboardCheck} accent="emerald" loading={statsLoading} />
         <StatCard label="Por vencer (30 días)" value={stats.porVencer} icon={Clock} accent="sky" loading={statsLoading} />
         <StatCard label="Vencidos" value={stats.vencidos} icon={AlertCircle} accent="rose" loading={statsLoading} />
@@ -415,7 +414,7 @@ export default function ConveniosListPage() {
             <h3 className="text-sm font-semibold text-ink">Listado de convenios</h3>
             {!loading && (
               <span className="text-xs text-ink-muted">
-                Mostrando {from}–{to} de {total} {total === 1 ? 'convenio' : 'convenios'}
+                {from}–{to} de {total}
               </span>
             )}
           </div>
@@ -439,7 +438,7 @@ export default function ConveniosListPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-separate border-spacing-0">
               <thead>
-                <tr className="bg-bg-soft/60">
+                <tr>
                   <Th resizable colWidth={colWidths.codigo}>
                     <Resizer colKey="codigo" />
                     Código
@@ -476,40 +475,18 @@ export default function ConveniosListPage() {
           </div>
         )}
 
-        {total > 0 && !loading && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-line bg-bg-soft/30">
-            <div className="flex items-center gap-2 text-sm text-ink-muted">
-              <span className="text-xs">Filas por página</span>
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}
-                className="h-9 px-3 pr-8 border border-line bg-white text-sm text-ink rounded-btn focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink appearance-none bg-no-repeat cursor-pointer"
-                style={{ backgroundImage: "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5'%3e%3cpath d='M6 9l6 6 6-6'/%3e%3c/svg%3e\")", backgroundPosition: "right 0.625rem center" }}
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-              <span className="hidden sm:inline ml-2 text-xs">
-                {from}–{to} de <span className="font-semibold text-ink">{total}</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <PageButton onClick={() => setPage(1)} disabled={page === 1} iconOnly>«</PageButton>
-              <PageButton onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} iconOnly>
-                <ChevronLeft size={14} />
-              </PageButton>
-              <span className="px-3 h-9 inline-flex items-center text-sm font-medium text-ink bg-white border border-line rounded-btn">
-                {page} <span className="text-ink-muted">/ {totalPages}</span>
-              </span>
-              <PageButton onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} iconOnly>
-                <ChevronRight size={14} />
-              </PageButton>
-              <PageButton onClick={() => setPage(totalPages)} disabled={page === totalPages} iconOnly>»</PageButton>
-            </div>
-          </div>
-        )}
       </div>
+
+      {total > 0 && !loading && (
+        <Paginacion
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          opciones={PAGE_SIZE_OPTIONS}
+          onPage={setPage}
+          onPageSize={(n) => { setPageSize(n); setPage(1) }}
+        />
+      )}
 
       <ConfirmModal
         isOpen={deleteId !== null}
@@ -537,7 +514,7 @@ function Th({
 }) {
   return (
     <th
-      className={`px-4 py-2.5 text-left text-[11px] font-semibold text-ink-muted uppercase tracking-wider align-middle relative group border-b border-line ${resizable ? '' : 'whitespace-nowrap'} ${className}`}
+      className={`px-4 py-2.5 text-left text-[11px] font-semibold text-ink uppercase tracking-wider align-middle relative group border-b border-line ${resizable ? '' : 'whitespace-nowrap'} ${className}`}
       style={resizable && colWidth ? { width: colWidth, minWidth: colWidth } : undefined}
     >
       {children}
@@ -548,40 +525,7 @@ function Th({
 
 function ConvenioEstadoBadge({ estado }: { estado: string }) {
   const style = ESTADO_CONVENIO_BADGE[estado] ?? ESTADO_CONVENIO_BADGE.BORRADOR!
-  const label = ESTADO_CONVENIO_LABELS[estado] || estado
-  return (
-    <span
-      className={clsx(
-        'inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-semibold rounded-md whitespace-nowrap',
-        style.bg,
-        style.text,
-      )}
-    >
-      <span className="relative flex h-2 w-2 shrink-0">
-        {style.pulse && (
-          <span
-            className={clsx(
-              'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75',
-              style.pulseColor ?? style.dot,
-            )}
-          />
-        )}
-        <span className={clsx('relative inline-flex rounded-full h-2 w-2', style.dot)} />
-      </span>
-      {label}
-    </span>
-  )
-}
-
-function TipoBadge({ tipo }: { tipo: string }) {
-  return (
-    <span
-      className={`inline-flex items-center whitespace-nowrap ring-1 ring-inset ring-black/[0.04] ${TIPO_CONVENIO_COLORS[tipo] || 'bg-[#E5E7EB] text-ink-texto'}`}
-      style={{ fontSize: '11px', fontWeight: 600, padding: '2px 6px', borderRadius: '4px' }}
-    >
-      {TIPO_CONVENIO_LABELS[tipo] || tipo}
-    </span>
-  )
+  return <InsigniaEstado fondo={style.bg} texto={style.text} etiqueta={ESTADO_CONVENIO_LABELS[estado] || estado} />
 }
 
 function InstitucionCell({ convenio }: { convenio: Convenio }) {
@@ -589,11 +533,11 @@ function InstitucionCell({ convenio }: { convenio: Convenio }) {
     const nombre = convenio.institucion.nombre
     return (
       <div className="flex items-center gap-2 min-w-0">
-        <div className={`w-7 h-7 rounded-full bg-gradient-to-br ${institucionColor(nombre)} text-white flex items-center justify-center text-[11px] font-bold shadow-sm ring-2 ring-white shrink-0`}>
+        <div className={`w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[10.5px] font-semibold shrink-0`}>
           {getInitials(nombre)}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-[#6B7280] truncate" title={nombre}>
+          <p className="text-xs text-ink-muted truncate" title={nombre}>
             {nombre}
           </p>
         </div>
@@ -603,11 +547,11 @@ function InstitucionCell({ convenio }: { convenio: Convenio }) {
   if (convenio.entidad_contraparte) {
     return (
       <div className="flex items-center gap-2 min-w-0">
-        <div className={`w-7 h-7 rounded-full bg-gradient-to-br ${institucionColor(convenio.entidad_contraparte)} text-white flex items-center justify-center text-[11px] font-bold shadow-sm ring-2 ring-white shrink-0`}>
+        <div className={`w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[10.5px] font-semibold shrink-0`}>
           {getInitials(convenio.entidad_contraparte)}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-[#6B7280] truncate" title={convenio.entidad_contraparte}>
+          <p className="text-xs text-ink-muted truncate" title={convenio.entidad_contraparte}>
             {convenio.entidad_contraparte}
           </p>
         </div>
@@ -634,7 +578,7 @@ function VigenciaCell({ inicio, fin, estado }: { inicio: string | null; fin: str
     diffDays = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
   }
 
-  let urgencyColor = 'text-blue-600'
+  let urgencyColor = 'text-ink-muted'
   if (isExpired || (diffDays !== null && diffDays < 0)) {
     urgencyColor = 'text-rose-600'
   } else if (diffDays !== null && diffDays <= 30) {
@@ -653,16 +597,12 @@ function VigenciaCell({ inicio, fin, estado }: { inicio: string | null; fin: str
   }
 
   return (
-    <div className="min-w-[160px] space-y-1">
-      <div className="flex items-center gap-1.5 text-[12px] text-ink-muted">
-        <span className="tabular-nums">{formatDate(inicio)}</span>
-        <ArrowUpRight size={10} className="text-ink-light shrink-0" />
-        <span className={`tabular-nums font-semibold ${isExpired ? 'text-rose-600' : 'text-ink'}`}>
-          {formatDate(fin)}
-        </span>
-      </div>
+    <div className="min-w-[172px] space-y-1">
+      <Pildora icono={Calendar} ancho="w-[172px]" titulo="Inicio → fin del convenio">
+        {formatDate(inicio)} → {formatDate(fin)}
+      </Pildora>
       {statusText && (
-        <p className={`text-[11px] font-semibold ${urgencyColor}`}>
+        <p className={`pl-1 text-[11px] font-medium ${urgencyColor}`}>
           {statusText}
         </p>
       )}
@@ -686,28 +626,22 @@ function ConvenioRow({
   return (
     <tr className="group transition-colors duration-150 hover:bg-bg-soft">
       <td
-        className="px-4 py-3.5 align-middle border-b border-line/60 group-hover:border-emerald-200/60 transition-colors"
+        className="px-4 py-3.5 align-middle border-b border-line/60"
         style={{ maxWidth: colWidths.codigo }}
       >
-        <div className="flex flex-col items-start gap-1.5">
-          <span
-            className="bg-transparent"
-            style={{
-              fontSize: '12px',
-              fontWeight: 600,
-              fontFamily: 'monospace',
-              whiteSpace: 'nowrap',
-              color: '#16A34A',
-            }}
-          >
-            {convenio.codigo}
-          </span>
-          <TipoBadge tipo={convenio.tipo} />
+        <div className="flex flex-col items-start gap-1">
+          <div className="flex items-center gap-1">
+            <Pildora ancho="w-[104px]" titulo={convenio.codigo}>{convenio.codigo}</Pildora>
+            <BotonCopiar valor={convenio.codigo} etiqueta="código" />
+          </div>
+          <Pildora icono={Tag} ancho="w-[104px]" titulo={TIPO_CONVENIO_LABELS[convenio.tipo] || convenio.tipo}>
+            {TIPO_CONVENIO_LABELS[convenio.tipo] || convenio.tipo}
+          </Pildora>
         </div>
       </td>
 
       <td
-        className="px-4 py-3.5 align-middle border-b border-line/60 group-hover:border-emerald-200/60 transition-colors"
+        className="px-4 py-3.5 align-middle border-b border-line/60"
         style={{ maxWidth: colWidths.objeto }}
       >
         <div className="min-w-0">
@@ -734,100 +668,29 @@ function ConvenioRow({
         </div>
       </td>
 
-      <td className="px-4 py-3.5 align-middle border-b border-line/60 group-hover:border-emerald-200/60 transition-colors">
+      <td className="px-4 py-3.5 align-middle border-b border-line/60">
         <ConvenioEstadoBadge estado={convenio.estado} />
       </td>
 
       <td
-        className="px-4 py-3.5 align-middle border-b border-line/60 group-hover:border-emerald-200/60 transition-colors"
+        className="px-4 py-3.5 align-middle border-b border-line/60"
         style={{ maxWidth: colWidths.vigencia }}
       >
         <VigenciaCell inicio={convenio.fecha_inicio} fin={convenio.fecha_fin} estado={convenio.estado} />
       </td>
 
-      <td className="px-4 py-3.5 align-middle text-center border-b border-line/60 group-hover:border-emerald-200/60 transition-colors">
-        <div className="inline-flex flex-col items-center gap-0.5">
-          <span className="inline-flex items-center justify-center gap-1 min-w-[34px] h-7 px-2.5 text-xs font-bold rounded-lg bg-bg-soft text-ink ring-1 ring-line group-hover:ring-emerald-300 group-hover:bg-emerald-50 group-hover:text-emerald-700 transition-all">
-            <Link2 size={11} className="text-ink-muted group-hover:text-emerald-600" />
-            {proyectoCount}
-          </span>
-          <span className="text-[9px] font-semibold text-ink-muted uppercase tracking-wider">
-            Vinc.
-          </span>
-        </div>
+      <td className="px-4 py-3.5 align-middle text-center border-b border-line/60">
+        <Pildora icono={Link2} ancho="w-[52px]" titulo={`${proyectoCount} proyecto(s) vinculado(s)`}>{proyectoCount}</Pildora>
       </td>
 
-      <td className="px-4 py-3.5 align-middle border-b border-line/60 group-hover:border-emerald-200/60 transition-colors">
-        <div className="flex items-center justify-end gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
-          <ActionIconButton
-            icon={<Eye size={14} />}
-            color="blue"
-            tooltip="Ver convenio"
-            enabled
-            onClick={onView}
-          />
-          <ActionIconButton
-            icon={<Pencil size={14} />}
-            color="emerald"
-            tooltip={canEdit ? 'Editar convenio' : 'No tienes permiso para editar'}
-            enabled={canEdit}
-            onClick={onEdit}
-          />
-          <ActionIconButton
-            icon={<Trash2 size={14} />}
-            color="rose"
-            tooltip={canDelete ? 'Eliminar convenio' : 'Solo el administrador puede eliminar'}
-            enabled={canDelete}
-            onClick={onDelete}
-          />
+      <td className="px-4 py-3.5 align-middle border-b border-line/60">
+        <div className="flex items-center justify-end gap-1">
+          <ActionIcon icon="ver" enabled onClick={onView} tooltipActivo="Ver convenio" tooltipDeshabilitado="" />
+          <ActionIcon icon="editar" enabled={canEdit} onClick={onEdit} tooltipActivo="Editar convenio" tooltipDeshabilitado="No tienes permiso para editar" />
+          <ActionIcon icon="eliminar" enabled={canDelete} onClick={onDelete} tooltipActivo="Eliminar convenio" tooltipDeshabilitado="Solo el administrador puede eliminar" />
         </div>
       </td>
     </tr>
-  )
-}
-
-function ActionIconButton({
-  icon, color, tooltip, onClick, enabled = true,
-}: {
-  icon: React.ReactNode
-  color: 'emerald' | 'rose' | 'blue'
-  tooltip: string
-  onClick: () => void
-  enabled?: boolean
-}) {
-  const colorCls = {
-    emerald: 'text-emerald-600 hover:bg-emerald-600 hover:text-white',
-    rose:    'text-rose-600 hover:bg-rose-600 hover:text-white',
-    blue:    'text-blue-600 hover:bg-blue-600 hover:text-white',
-  }[color]
-  return (
-    <button
-      onClick={enabled ? onClick : undefined}
-      disabled={!enabled}
-      title={tooltip}
-      className={`h-8 w-8 inline-flex items-center justify-center rounded-btn transition-colors ${enabled ? `${colorCls} cursor-pointer` : 'text-ink-light cursor-not-allowed opacity-40'}`}
-    >
-      {icon}
-    </button>
-  )
-}
-
-function PageButton({
-  children, onClick, disabled, iconOnly,
-}: {
-  children: React.ReactNode
-  onClick: () => void
-  disabled?: boolean
-  iconOnly?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center ${iconOnly ? 'w-9 h-9' : 'h-9 px-3'} text-sm font-medium rounded-btn border border-line bg-white text-ink hover:bg-bg-soft disabled:opacity-40 disabled:cursor-not-allowed transition-colors`}
-    >
-      {children}
-    </button>
   )
 }
 

@@ -9,14 +9,14 @@ import {
   Users,
   TrendingUp,
   TrendingDown,
-  RefreshCw,
+  Tag,
   TableProperties,
   FileSpreadsheet,
   FileText,
   Filter,
   X,
-  ChevronLeft,
-  ChevronRight,
+  Calendar,
+  CalendarCheck,
   Sparkles,
   Activity,
   Clock,
@@ -33,6 +33,11 @@ import { reportesApi } from '@/api/reportes'
 import { carrerasApi } from '@/api/usuarios'
 import { alertasApi } from '@/api/seguimiento'
 import { Spinner, StatusBadge } from '@/components/ui'
+import Pildora from '@/components/ui/Pildora'
+import BotonCopiar from '@/components/ui/BotonCopiar'
+import BotonActualizar from '@/components/ui/BotonActualizar'
+import Paginacion from '@/components/ui/Paginacion'
+import { claseResumen } from '@/components/panel/Metricas'
 import {
   ESTADO_PROYECTO_LABELS,
   TIPO_PROYECTO_LABELS,
@@ -152,14 +157,12 @@ function PanelHeader({
     violet:  { bg: 'bg-violet-50',  text: 'text-violet-600' },
     slate:   { bg: 'bg-slate-100',  text: 'text-slate-700' },
   }
-  const a = accentMap[accent]!
+  void accentMap[accent]
   return (
     <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
       <div className="flex items-start gap-3 min-w-0">
         {Icon && (
-          <div className={`flex items-center justify-center w-9 h-9 rounded-lg ${a.bg} ${a.text} flex-shrink-0`}>
-            <Icon size={16} strokeWidth={2.25} />
-          </div>
+          <Icon size={18} strokeWidth={1.7} className="mt-0.5 flex-shrink-0 text-ink/70" />
         )}
         <div className="min-w-0">
           <h3 className="text-[14px] font-semibold text-ink leading-tight tracking-tight">{title}</h3>
@@ -174,7 +177,7 @@ function PanelHeader({
 function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`bg-white rounded-xl border border-line shadow-sm ${className}`}
+      className={`bg-white rounded-card border border-[#EDF0F5] shadow-[0_1px_3px_rgba(20,33,58,0.06)] ${className}`}
     >
       {children}
     </div>
@@ -237,46 +240,32 @@ interface KPICardProps {
 
 const KPICard = memo(function KPICard({ label, value, icon: Icon, accent, delta, deltaLabel, hint, hintAccent }: KPICardProps) {
   const a = KPI_ACCENT[accent]!
-  const ha = hintAccent ? KPI_ACCENT[hintAccent] : a
+  const ha = hintAccent ? KPI_ACCENT[hintAccent]! : a
   const hasPositiveDelta = typeof delta === 'number' && delta >= 0
   const DeltaIcon = typeof delta === 'number' ? (hasPositiveDelta ? TrendingUp : TrendingDown) : null
   const deltaColor = typeof delta === 'number' ? (hasPositiveDelta ? 'text-emerald-600' : 'text-rose-600') : ''
 
   return (
-    <div className="group relative overflow-hidden py-5 px-6 transition-colors duration-300 hover:bg-slate-50">
-      <div className="flex items-center justify-between mb-4">
-        <div className={`flex items-center justify-center w-10 h-10 rounded-xl ${a.bg} ${a.text} transition-transform duration-300 group-hover:scale-110`}>
-          <Icon size={18} strokeWidth={2.25} />
+    <div className="flex items-start gap-4 rounded-xl border border-[#EDF0F5] bg-white px-5 py-5 shadow-[0_1px_3px_rgba(20,33,58,0.06)]">
+      <Icon size={36} strokeWidth={1.5} className="mt-0.5 shrink-0 text-ink/80" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl font-bold leading-tight tracking-tight text-ink tabular-nums">{value}</span>
+          {typeof delta === 'number' && DeltaIcon && (
+            <span className={`ml-auto inline-flex items-center gap-0.5 text-[11px] font-semibold ${deltaColor}`} title={deltaLabel}>
+              <DeltaIcon size={14} strokeWidth={2.2} />
+              {Math.abs(delta).toFixed(delta % 1 === 0 ? 0 : 1)}%
+            </span>
+          )}
         </div>
-        {typeof delta === 'number' && DeltaIcon && (
-          <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ring-1 ${ha.chip}`}>
-            <DeltaIcon size={11} strokeWidth={2.5} />
-            {Math.abs(delta).toFixed(delta % 1 === 0 ? 0 : 1)}%
-          </span>
+        <p className="text-[13px] text-ink-muted">{label}</p>
+        {hint && (
+          <p className={`mt-1.5 flex items-center gap-1.5 text-[11.5px] leading-snug text-ink-muted`} title={hint}>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: ha.hex }} />
+            <span className="truncate">{hint}</span>
+          </p>
         )}
       </div>
-      <div className="text-4xl font-bold tracking-tight text-slate-900 transition-transform duration-300 group-hover:-translate-y-0.5 tabular-nums">
-        {value}
-      </div>
-      <div className="mt-3 flex items-center gap-2">
-        <div
-          className="h-px w-4 transition-all duration-300 group-hover:w-8"
-          style={{ backgroundColor: a.hex, opacity: 0.6 }}
-        />
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-          {label}
-        </span>
-      </div>
-      {hint && (
-        <p className="mt-2 text-[11.5px] text-ink-muted leading-snug truncate">{hint}</p>
-      )}
-      {deltaLabel && (
-        <p className={`mt-1 text-[11px] font-medium ${deltaColor}`}>{deltaLabel}</p>
-      )}
-      <div
-        className="absolute bottom-0 left-0 right-0 h-0.5 scale-x-0 transition-transform duration-300 group-hover:scale-x-100 origin-left"
-        style={{ backgroundColor: a.hex }}
-      />
     </div>
   )
 })
@@ -614,7 +603,7 @@ export default function ReportesPage() {
       {/* ─────────── HEADER ─────────── */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold text-ink tracking-tight leading-tight">Reportes y Estadísticas</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight leading-tight">Reportes y Estadísticas</h1>
           <p className="mt-1 text-[13px] text-ink-muted">
             {user?.rol === 'ADMIN'
               ? 'Resumen general del sistema de vinculación'
@@ -629,25 +618,19 @@ export default function ReportesPage() {
             <select
               value={periodo}
               onChange={(e) => setPeriodo(e.target.value)}
-              className="w-full px-3 py-2 border border-line text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink rounded-btn transition-colors"
+              className="w-full h-9 px-3 border border-line text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink rounded-btn transition-colors"
             >
               {PERIODOS.map((p) => (
                 <option key={p.value} value={p.value}>{p.label}</option>
               ))}
             </select>
           </div>
-          <button
-            onClick={fetchData}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-naranja text-white text-[13px] font-semibold rounded-btn hover:bg-naranja-hover transition-colors shadow-sm"
-          >
-            <RefreshCw size={14} strokeWidth={2.25} />
-            Actualizar
-          </button>
+          <BotonActualizar onActualizar={fetchData} mensaje="Reportes actualizados" />
         </div>
       </div>
 
       {/* ─────────── ROW 1: KPIs ─────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 border-t border-b border-slate-200 overflow-hidden bg-white rounded-card [&>*:not(:first-child)]:border-l [&>*:not(:first-child)]:border-slate-200">
+      <div className={claseResumen}>
         <KPICard
           label="Total de proyectos"
           value={totalProyectos}
@@ -887,12 +870,10 @@ export default function ReportesPage() {
       </div>
 
       {/* ─────────── TABLE — DETALLE DE PROYECTOS ─────────── */}
-      <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
+      <div className="bg-white rounded-card border border-[#EDF0F5] shadow-[0_1px_3px_rgba(20,33,58,0.06)] overflow-hidden">
         <div className="p-5 border-b border-line">
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-lg bg-bg-muted flex items-center justify-center">
-              <TableProperties size={20} className="text-ink-muted" />
-            </div>
+            <TableProperties size={20} strokeWidth={1.7} className="shrink-0 text-ink/70" />
             <div>
               <h3 className="text-[15px] font-semibold text-ink leading-tight">Detalle de Proyectos</h3>
               <p className="text-[12px] text-ink-muted">Listado completo con filtros avanzados</p>
@@ -1012,19 +993,19 @@ export default function ReportesPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-bg-soft border-b border-line">
+            <thead className="border-b border-line">
               <tr>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Código</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Título</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Tipo</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Estado</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Carrera</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Responsable</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">F. Inicio</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">F. Fin</th>
-                <th className="px-4 py-3 text-right text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Presupuesto</th>
-                <th className="px-4 py-3 text-left text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider min-w-[140px]">Avance</th>
-                <th className="px-4 py-3 text-center text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider">Part.</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">Código</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">Título</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">Tipo</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">Estado</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">Carrera</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">Responsable</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">F. Inicio</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider">F. Fin</th>
+                <th className="px-4 py-3 text-right text-[11px] font-semibold text-ink uppercase tracking-wider">Presupuesto</th>
+                <th className="px-4 py-3 text-left text-[11px] font-semibold text-ink uppercase tracking-wider min-w-[140px]">Avance</th>
+                <th className="px-4 py-3 text-center text-[11px] font-semibold text-ink uppercase tracking-wider">Part.</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -1035,16 +1016,21 @@ export default function ReportesPage() {
                   </td>
                 </tr>
               ) : (
-                proyectosPaginados.map((p, i) => (
-                  <tr key={p.id} className={`${i % 2 === 0 ? 'bg-white' : 'bg-bg-soft/50'} hover:bg-emerald-50/40 transition-colors`}>
-                    <td className="px-4 py-3 text-[12px] font-mono text-ink-muted">{p.codigo}</td>
+                proyectosPaginados.map((p) => (
+                  <tr key={p.id} className="hover:bg-bg-soft transition-colors">
+                    <td className="px-4 py-3 min-w-[140px]">
+                      <div className="flex items-center gap-1">
+                        <span className="shrink-0"><Pildora ancho="w-[80px]">{p.codigo}</Pildora></span>
+                        <BotonCopiar valor={p.codigo} etiqueta="código" />
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-[13px] text-ink font-medium max-w-[250px] truncate" title={p.titulo}>
                       {p.titulo}
                     </td>
-                    <td className="px-4 py-3 text-[12px] text-ink-muted">
-                      {TIPO_PROYECTO_LABELS[p.tipo] || p.tipo}
-                    </td>
                     <td className="px-4 py-3">
+                      <Pildora icono={Tag} ancho="w-[104px]" titulo={TIPO_PROYECTO_LABELS[p.tipo] || p.tipo}>{TIPO_PROYECTO_LABELS[p.tipo] || p.tipo}</Pildora>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap min-w-[120px]">
                       <StatusBadge estado={p.estado} />
                     </td>
                     <td className="px-4 py-3 text-[12px] text-ink-muted max-w-[150px] truncate" title={p.carrera || ''}>
@@ -1053,11 +1039,11 @@ export default function ReportesPage() {
                     <td className="px-4 py-3 text-[12px] text-ink-muted max-w-[150px] truncate" title={p.responsable_nombre || p.responsable || ''}>
                       {p.responsable_nombre || p.responsable || '—'}
                     </td>
-                    <td className="px-4 py-3 text-[12px] text-ink-muted whitespace-nowrap">
-                      {formatFecha(p.fecha_inicio)}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <Pildora icono={Calendar} ancho="w-[96px]">{formatFecha(p.fecha_inicio)}</Pildora>
                     </td>
-                    <td className="px-4 py-3 text-[12px] text-ink-muted whitespace-nowrap">
-                      {formatFecha(p.fecha_fin_planificada)}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <Pildora icono={CalendarCheck} ancho="w-[96px]">{formatFecha(p.fecha_fin_planificada)}</Pildora>
                     </td>
                     <td className="px-4 py-3 text-[12px] text-ink text-right font-semibold whitespace-nowrap">
                       {formatPresupuesto(p.presupuesto_aprobado)}
@@ -1076,9 +1062,7 @@ export default function ReportesPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-bg-muted text-[11px] font-semibold text-ink">
-                        {p.participantes_count ?? 0}
-                      </span>
+                      <Pildora icono={Users} ancho="w-[48px]" titulo="Participantes">{p.participantes_count ?? 0}</Pildora>
                     </td>
                   </tr>
                 ))
@@ -1088,52 +1072,13 @@ export default function ReportesPage() {
         </div>
 
         {totalPaginas > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-line bg-bg-soft">
-            <div className="text-[12px] text-ink-muted">
-              Mostrando {((paginaActual - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(paginaActual * ITEMS_PER_PAGE, proyectosFiltrados.length)} de {proyectosFiltrados.length} proyectos
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPaginaActual(Math.max(1, paginaActual - 1))}
-                disabled={paginaActual === 1}
-                className="p-2 text-ink-muted hover:bg-bg-muted rounded-btn disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              {Array.from({ length: Math.min(5, totalPaginas) }, (_, i) => {
-                let pageNum: number
-                if (totalPaginas <= 5) {
-                  pageNum = i + 1
-                } else if (paginaActual <= 3) {
-                  pageNum = i + 1
-                } else if (paginaActual >= totalPaginas - 2) {
-                  pageNum = totalPaginas - 4 + i
-                } else {
-                  pageNum = paginaActual - 2 + i
-                }
-                return (
-                  <button
-                    key={pageNum}
-                    onClick={() => setPaginaActual(pageNum)}
-                    className={`w-8 h-8 text-[12px] font-semibold rounded-btn transition-colors ${
-                      paginaActual === pageNum
-                        ? 'bg-ink text-white'
-                        : 'text-ink-muted hover:bg-bg-muted'
-                    }`}
-                  >
-                    {pageNum}
-                  </button>
-                )
-              })}
-              <button
-                onClick={() => setPaginaActual(Math.min(totalPaginas, paginaActual + 1))}
-                disabled={paginaActual === totalPaginas}
-                className="p-2 text-ink-muted hover:bg-bg-muted rounded-btn disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
+          <Paginacion
+            dentro
+            page={paginaActual}
+            pageSize={ITEMS_PER_PAGE}
+            total={proyectosFiltrados.length}
+            onPage={setPaginaActual}
+          />
         )}
       </div>
     </div>

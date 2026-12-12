@@ -1,4 +1,4 @@
-import { TONO_ESTADO_CONVENIO, TONO_ESTADO_PROYECTO, TONO_PRIORIDAD, claseInsignia, estiloDe } from './estados'
+import { TONO_ESTADO_CONVENIO, TONO_ESTADO_PROYECTO, TONO_PRIORIDAD, claseInsignia, estiloDe, insigniaDe } from './estados'
 
 export const ESTADO_PROYECTO_LABELS: Record<string, string> = {
   BORRADOR: 'Borrador',
@@ -76,8 +76,7 @@ export const ESTADO_COLORS: Record<string, string> = Object.fromEntries(
 export const ESTADO_CONVENIO_BADGE: Record<string, { bg: string; text: string; dot: string; pulse: boolean; pulseColor?: string }> = Object.fromEntries(
   Object.keys(TONO_ESTADO_CONVENIO).map((k) => {
     const t = estiloDe(TONO_ESTADO_CONVENIO, k)
-    const activo = k === 'EN_REVISION' || k === 'VIGENTE' || k === 'SUSPENDIDO'
-    return [k, { bg: t.fondo, text: t.texto, dot: t.punto, pulse: activo, pulseColor: activo ? t.punto : undefined }]
+    return [k, { bg: t.fondo, text: t.texto, dot: t.punto, pulse: false, pulseColor: undefined }]
   }),
 )
 
@@ -126,10 +125,10 @@ export const ESTADO_AVANCE_LABELS: Record<string, string> = {
 }
 
 export const ESTADO_AVANCE_BADGE: Record<string, { bg: string; text: string; dot: string; pulse: boolean; pulseColor?: string }> = {
-  PENDIENTE:  { bg: 'bg-[#F3F4F6]', text: 'text-[#4B5563]', dot: 'bg-[#9CA3AF]', pulse: false },
-  EN_REVISION:{ bg: 'bg-[#DBEAFE]', text: 'text-[#1D4ED8]', dot: 'bg-[#2563EB]', pulse: true,  pulseColor: 'bg-[#2563EB]' },
-  APROBADO:   { bg: 'bg-[#DCFCE7]', text: 'text-[#15803D]', dot: 'bg-[#16A34A]', pulse: false },
-  RECHAZADO:  { bg: 'bg-[#FEE2E2]', text: 'text-[#B91C1C]', dot: 'bg-[#DC2626]', pulse: false },
+  PENDIENTE: insigniaDe('neutro'),
+  EN_REVISION: insigniaDe('revision'),
+  APROBADO: insigniaDe('exito'),
+  RECHAZADO: insigniaDe('peligro'),
 }
 
 /* ESTADO ACTIVIDAD — para badges en header Detalle */
@@ -142,11 +141,11 @@ export const ESTADO_ACTIVIDAD_LABELS: Record<string, string> = {
 }
 
 export const ESTADO_ACTIVIDAD_BADGE: Record<string, { bg: string; text: string; dot: string; pulse: boolean; pulseColor?: string }> = {
-  PENDIENTE:  { bg: 'bg-[#F3F4F6]', text: 'text-[#4B5563]', dot: 'bg-[#9CA3AF]', pulse: false },
-  EN_PROCESO: { bg: 'bg-[#DBEAFE]', text: 'text-[#1D4ED8]', dot: 'bg-[#2563EB]', pulse: true,  pulseColor: 'bg-[#2563EB]' },
-  COMPLETADA: { bg: 'bg-[#DCFCE7]', text: 'text-[#15803D]', dot: 'bg-[#16A34A]', pulse: false },
-  ATRASADA:   { bg: 'bg-[#FEE2E2]', text: 'text-[#B91C1C]', dot: 'bg-[#DC2626]', pulse: true,  pulseColor: 'bg-[#DC2626]' },
-  CANCELADA:  { bg: 'bg-[#E5E7EB]', text: 'text-[#374151]', dot: 'bg-[#6B7280]', pulse: false },
+  PENDIENTE: insigniaDe('neutro'),
+  EN_PROCESO: insigniaDe('info'),
+  COMPLETADA: insigniaDe('exito'),
+  ATRASADA: insigniaDe('peligro'),
+  CANCELADA: insigniaDe('archivo'),
 }
 
 /* ─────────────────────────────────────────────
@@ -201,10 +200,10 @@ export const ESTADO_INFORME_LABELS: Record<string, string> = {
 }
 
 export const ESTADO_INFORME_BADGE: Record<string, { bg: string; text: string; dot: string; pulse: boolean; pulseColor?: string }> = {
-  PENDIENTE:    { bg: 'bg-[#F3F4F6]', text: 'text-[#4B5563]', dot: 'bg-[#9CA3AF]', pulse: false },
-  EN_REVISION:  { bg: 'bg-[#DBEAFE]', text: 'text-[#1D4ED8]', dot: 'bg-[#2563EB]', pulse: true,  pulseColor: 'bg-[#2563EB]' },
-  APROBADO:     { bg: 'bg-[#DCFCE7]', text: 'text-[#15803D]', dot: 'bg-[#16A34A]', pulse: false },
-  RECHAZADO:    { bg: 'bg-[#FEE2E2]', text: 'text-[#B91C1C]', dot: 'bg-[#DC2626]', pulse: false },
+  PENDIENTE: insigniaDe('neutro'),
+  EN_REVISION: insigniaDe('revision'),
+  APROBADO: insigniaDe('exito'),
+  RECHAZADO: insigniaDe('peligro'),
 }
 
 /* ─────────────────────────────────────────────
@@ -250,8 +249,8 @@ export const TIPO_PRODUCTO_LABELS: Record<string, string> = {
 export const TIPO_PRODUCTO_OPTIONS = Object.entries(TIPO_PRODUCTO_LABELS).map(([value, label]) => ({ value, label }))
 
 export const ESTADO_ALERTA_BADGE: Record<string, { bg: string; text: string; dot: string; pulse: boolean; pulseColor?: string }> = {
-  PENDIENTE:  { bg: 'bg-[#E0E7FF]', text: 'text-[#3730A3]', dot: 'bg-[#6366F1]', pulse: true,  pulseColor: 'bg-[#6366F1]' },
-  LEIDA:      { bg: 'bg-[#F3F4F6]', text: 'text-[#4B5563]', dot: 'bg-[#9CA3AF]', pulse: false },
-  ATENDIDA:   { bg: 'bg-[#DCFCE7]', text: 'text-[#15803D]', dot: 'bg-[#16A34A]', pulse: false },
-  CANCELADA:  { bg: 'bg-[#374151]', text: 'text-white',     dot: 'bg-[#4B5563]', pulse: false },
+  PENDIENTE: insigniaDe('revision'),
+  LEIDA: insigniaDe('neutro'),
+  ATENDIDA: insigniaDe('exito'),
+  CANCELADA: insigniaDe('archivo'),
 }
