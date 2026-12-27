@@ -1,638 +1,396 @@
 <div align="center">
 
-<img src="frontend/public/img/login-banner.jpg" alt="Banner Sistema de Vinculacion" width="100%" style="border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15);"/>
+# Sistema de Vinculación con la Sociedad · UNL
 
-# Sistema de Gestion de Proyectos de Vinculacion con la Sociedad
+**Plataforma web para gestionar los proyectos de vinculación de la Universidad Nacional de Loja,<br>con monitoreo ambiental IoT en tiempo real.**
 
-### Universidad Nacional de Loja
-**Area de la Energia, las Industrias y los Recursos Naturales No Renovables**
+[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Django](https://img.shields.io/badge/Django-6.0-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
+[![React](https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![ESP32](https://img.shields.io/badge/IoT-ESP32-E7352C?logo=espressif&logoColor=white)](firmware/esp32_sensores)
+[![Licencia](https://img.shields.io/badge/Licencia-Todos%20los%20derechos%20reservados-lightgrey)](LICENSE)
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Django](https://img.shields.io/badge/Django-6.x-092E20?style=for-the-badge&logo=django&logoColor=white)
-![DRF](https://img.shields.io/badge/DRF-3.17-ffffff?style=for-the-badge&logo=django&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-6.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/Tailwind-3.x-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red?style=for-the-badge)
+[**Ver la aplicación**](https://vinculacion-unl.vercel.app/) ·
+[Documentación de la API](https://vinculacion-api-bqoh.onrender.com/api/docs/) ·
+[Manual de usuario](docs/manual-usuario/README.md) ·
+[Guía del desarrollador](docs/guia-desarrollador/README.md)
 
----
-
-**Sistema web para la gestion integral del ciclo de vida de proyectos de vinculacion
-universitaria, convenios interinstitucionales, seguimiento, auditoria y reportes.**
-
-[Documentacion de la API](http://127.0.0.1:8000/api/docs/) | [Guia del Desarrollador](docs/guia-desarrollador/README.md) | [Contribuir](CONTRIBUTING.md)
+<img src="docs/capturas/inicio.webp" alt="Página de inicio del Sistema de Vinculación de la UNL" width="100%">
 
 </div>
 
----
+## Contenido
 
-## Tabla de Contenidos
+[Qué es](#qué-es) ·
+[Funcionalidades](#funcionalidades) ·
+[Capturas](#capturas) ·
+[Arquitectura](#arquitectura) ·
+[Tecnologías](#tecnologías) ·
+[Instalación](#instalación) ·
+[Variables de entorno](#variables-de-entorno) ·
+[Monitoreo IoT](#monitoreo-iot) ·
+[API](#api) ·
+[Pruebas](#pruebas) ·
+[Despliegue](#despliegue) ·
+[Estructura del repositorio](#estructura-del-repositorio) ·
+[Estado del proyecto](#estado-del-proyecto) ·
+[Documentación](#documentación) ·
+[Contribuir](#contribuir) ·
+[Equipo](#equipo) ·
+[Licencia](#licencia)
 
-- [Descripcion del Sistema](#descripcion-del-sistema)
-- [Tecnologias](#tecnologias)
-- [Arquitectura General](#arquitectura-general)
-- [Modulos del Sistema](#modulos-del-sistema)
-- [Funcionalidades](#funcionalidades)
-- [Flujo del Sistema](#flujo-del-sistema)
-- [Roles de Usuario](#roles-de-usuario)
-- [Instalacion](#instalacion)
-- [Variables de Entorno](#variables-de-entorno)
-- [Documentacion de la API](#documentacion-de-la-api)
-- [Estructura del Proyecto](#estructura-del-proyecto)
-- [Buenas Practicas](#buenas-practicas)
-- [Guia para Desarrolladores](#guia-para-desarrolladores)
-- [Flujo de Trabajo Git](#flujo-de-trabajo-git)
-- [Equipo de Desarrollo](#equipo-de-desarrollo)
-- [Licencia](#licencia)
+## Qué es
 
----
+El sistema reúne en un solo lugar el ciclo de vida de los proyectos de vinculación: formulación, revisión, aprobación, ejecución, seguimiento y cierre. También gestiona los convenios con otras instituciones y registra quién hizo cada cambio.
 
-## Descripcion del Sistema
-
-El **Sistema de Gestion de Proyectos de Vinculacion con la Sociedad** es una plataforma
-web institucional disenada para la **Universidad Nacional de Loja** que permite gestionar
-el ciclo de vida completo de proyectos de vinculacion universitaria.
-
-El sistema cubre desde la **formulacion y aprobacion** de proyectos, pasando por el
-**seguimiento y avance**, hasta la generacion de **reportes ejecutivos** con graficas
-interactivas y exportacion a PDF/Excel. Ademas, gestiona **convenios interinstitucionales**,
-**auditoria** de todas las acciones del sistema y **formatos institucionales** descargables.
-
-> **Nota sobre configuracion**: El repositorio incluye un archivo `.env.example`
-> como plantilla de variables de entorno. Copialo a `.env` y configura tus
-> propios valores. Nunca subas el archivo `.env` con secretos reales.
-
----
-
-## Tecnologias
-
-### Backend
-
-| Tecnologia | Version | Proposito |
-|:-----------|:--------|:----------|
-| Python | 3.12 | Lenguaje de programacion |
-| Django | 6.x | Framework web |
-| Django REST Framework | 3.17 | API REST |
-| SimpleJWT | 5.5 | Autenticacion JWT |
-| django-cors-headers | 4.3 | Gestion de CORS |
-| django-filter | 24.1 | Filtrado de queryset |
-| drf-spectacular | 0.28 | Documentacion OpenAPI/Swagger |
-| Pillow | 10.0 | Manejo de imagenes |
-| django-environ | 0.11 | Variables de entorno |
-
-### Frontend
-
-| Tecnologia | Version | Proposito |
-|:-----------|:--------|:----------|
-| React | 19 | Framework de UI |
-| TypeScript | 5.x | Tipado estatico |
-| Vite | 6.x | Build tool / Dev server |
-| Tailwind CSS | 3.x | Estilos utilitarios |
-| Zustand | 5.x | Estado global |
-| Axios | 1.x | Cliente HTTP |
-| React Router | 7.x | Enrutamiento SPA |
-| React Hook Form | 7.x | Formularios |
-| ApexCharts | - | Graficas interactivas |
-| Lucide React | - | Iconografia |
-
-### Herramientas de Desarrollo
-
-| Herramienta | Proposito |
-|:------------|:----------|
-| Git | Control de versiones |
-| GitHub | Repositorio y colaboracion |
-| Swagger / ReDoc | Documentacion de API |
-| ESLint + Prettier | Linting y formateo |
-
----
-
-## Arquitectura General
-
-```
-+---------------------------------------------------------------+
-|                    PRESENTATION LAYER                         |
-|  +----------------------------------------------------------+ |
-|  |              React SPA (TypeScript)                       | |
-|  |  +---------+ +----------+ +----------+ +---------+       | |
-|  |  | Landing | |Dashboard | |Proyectos | |Convenios|       | |
-|  |  +---------+ +----------+ +----------+ +---------+       | |
-|  |  +----------+ +----------+ +----------+ +--------+       | |
-|  |  |Seguimiento| | Reportes | |Auditoria | |Usuarios|       | |
-|  |  +----------+ +----------+ +----------+ +--------+       | |
-|  +----------------------------------------------------------+ |
-|                           | HTTP/REST (JWT)                   |
-+---------------------------+-----------------------------------+
-|                    APPLICATION LAYER                          |
-|  +----------------------------------------------------------+ |
-|  |           Django REST Framework (API v1)                  | |
-|  |  +---------+ +----------+ +----------+ +---------+       | |
-|  |  |usuarios | | proyectos| | convenios| |seguimiento|     | |
-|  |  +---------+ +----------+ +----------+ +---------+       | |
-|  |  +----------+ +----------+ +----------+                  | |
-|  |  | reportes | |auditoria | | formatos |                  | |
-|  |  +----------+ +----------+ +----------+                  | |
-|  +----------------------------------------------------------+ |
-+---------------------------------------------------------------+
-|                     DATA LAYER                                |
-|  +----------------------------------------------------------+ |
-|  |              SQLite (dev) / PostgreSQL (prod)             | |
-|  +----------------------------------------------------------+ |
-+---------------------------------------------------------------+
-```
-
----
-
-## Modulos del Sistema
-
-### 1. `core` - Base Compartida
-
-Modelos abstractos, permisos RBAC y utilidades compartidas entre todos los modulos.
-
-### 2. `usuarios` - Autenticacion y Gestion de Usuarios
-
-Registro, login, JWT, roles (ADMIN, COORDINADOR, DOCENTE, ESTUDIANTE, DIRECTIVO), gestion de carreras.
-
-### 3. `proyectos` - Gestion de Proyectos (Modulo Principal)
-
-Ciclo de vida completo: BORRADOR -> EN_REVISION -> APROBADO -> EN_EJECUCION -> FINALIZADO -> CERRADO.
-Incluye: objetivos, indicadores, actividades, participantes, presupuestos, beneficiarios, alineaciones, firmas, marco logico, anexos.
-
-### 4. `convenios` - Convenios Interinstitucionales
-
-CRUD de convenios con estados: BORRADOR -> EN_REVISION -> VIGENTE -> VENCIDO/SUSPENDIDO/FINALIZADO/CANCELADO.
-Gestion de instituciones, compromisos, productos y contribuciones.
-
-### 5. `seguimiento` - Avances, Evidencias e Informes
-
-Registro de avances por actividad, carga de evidencias, generacion de informes (inicial, parcial, final, tecnico, financiero), alertas automaticas, revisiones y flujos de validacion.
-
-### 6. `reportes` - Dashboards y Reportes
-
-Estadisticas generales, dashboards por rol, reportes de proyectos/convenios/progreso/docente, exportacion a PDF y Excel.
-
-### 7. `auditoria` - Trazabilidad
-
-Registro automatico de todas las acciones del sistema (CREAR, ACTUALIZAR, ELIMINAR, APROBAR, RECHAZAR, INICIAR_SESION) con middleware y signals.
-
-### 8. `formatos` - Formatos Institucionales
-
-Gestion de formatos oficiales de la UNL (guias, formulacion, avance, finales) para pregrado y posgrado.
-
----
+Los proyectos que lo necesitan pueden activar el **monitoreo ambiental**: un ESP32 con sensores envía temperatura, humedad y CO₂, y el equipo del proyecto consulta las lecturas desde la web.
 
 ## Funcionalidades
 
-- Gestion completa del ciclo de vida de proyectos (8 estados)
-- Formulacion con metodologia de marco logico (6 pasos)
-- Flujo de revision y aprobacion con notificaciones automaticas
-- Registro de avances, evidencias e informes de seguimiento
-- Gestion de convenios interinstitucionales
-- Control de participantes (docentes y estudiantes)
-- Reportes con graficas interactivas y exportacion PDF/Excel
-- Auditoria completa de acciones del sistema
-- Centro de notificaciones y alertas automaticas
-- Formatos oficiales UNL descargables
-- Autenticacion JWT con refresh automatico
-- Control de acceso basado en roles (RBAC)
-- Dashboards personalizados por rol
-- Diseno responsivo para multiples dispositivos
+| Área | Qué permite |
+|:--|:--|
+| **Proyectos** | Formular con marco lógico, enviar a revisión, aprobar, ejecutar, suspender y cerrar. Incluye objetivos, indicadores, actividades, participantes, presupuesto y anexos. |
+| **Seguimiento** | Registrar avances por actividad, subir evidencias, elaborar informes (con borrador asistido por IA opcional) y recibir alertas. |
+| **Convenios** | Administrar instituciones, convenios, compromisos y productos. |
+| **Monitoreo IoT** | Registrar dispositivos, ver su estado de conexión, consultar lecturas e historial y exportarlos a CSV. |
+| **Acceso** | Iniciar sesión con contraseña y reCAPTCHA o con Google, GitHub y Facebook, verificar el correo, recuperar la contraseña y aprobar solicitudes de acceso. |
+| **Reportes** | Consultar paneles por rol y exportar a PDF y Excel. |
+| **Auditoría** | Revisar el registro de las acciones realizadas en el sistema. |
+| **Formatos** | Descargar los formatos institucionales de la UNL. |
 
----
+### Roles
 
-## Flujo del Sistema
+| Rol | Responsabilidad principal |
+|:--|:--|
+| `ADMIN` | Administra usuarios, instituciones, auditoría y todo el sistema. |
+| `COORDINADOR` | Revisa y aprueba proyectos, gestiona convenios y supervisa el seguimiento. |
+| `DOCENTE` | Formula y dirige proyectos, y registra avances. |
+| `DIRECTIVO` | Consulta el estado de los proyectos y los convenios. |
+| `ESTUDIANTE` | Participa en actividades y sube evidencias. |
+
+## Capturas
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/capturas/panel-administracion.webp" alt="Panel de administración con indicadores y gráficos"><br><br><b>Panel de administración.</b> Indicadores y actividad del sistema.</td>
+    <td width="50%"><img src="docs/capturas/proyectos.webp" alt="Listado de proyectos con filtros por estado y tipo"><br><br><b>Proyectos.</b> Listado con búsqueda, filtros y estado.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/capturas/monitoreo-tiempo-real.webp" alt="Monitoreo en tiempo real de temperatura, humedad y CO₂"><br><br><b>Monitoreo en tiempo real.</b> Última lectura del dispositivo.</td>
+    <td width="50%"><img src="docs/capturas/monitoreo-historial.webp" alt="Gráficos del historial de temperatura y humedad"><br><br><b>Historial.</b> Evolución por rango de fechas y exportación a CSV.</td>
+  </tr>
+</table>
+
+<sub>Las capturas usan datos de demostración.</sub>
+
+## Arquitectura
+
+El sistema se divide en tres aplicaciones que se despliegan por separado: el frontend, la API principal y el servicio de autenticación. Los dos servicios de backend tienen bases de datos independientes.
 
 ```mermaid
-graph TD
-    A[Usuario] -->|Login JWT| B[Dashboard por Rol]
-    B --> C{Rol}
-    C -->|ADMIN| D[Gestion Global]
-    C -->|COORDINADOR| E[Supervision de Proyectos]
-    C -->|DOCENTE| F[Creacion/Gestion de Proyectos]
-    C -->|ESTUDIANTE| G[Participacion en Actividades]
-    C -->|DIRECTIVO| H[Monitoreo Institucional]
-
-    D --> I[Usuarios]
-    D --> J[Instituciones]
-    D --> K[Auditoria]
-
-    E --> L[Aprobar Proyectos]
-    E --> M[Monitorear Convenios]
-
-    F --> N[Crear Proyecto]
-    N --> O[Borrador]
-    O -->|Enviar| P[En Revision]
-    P -->|Aprobar| Q[Aprobado]
-    Q -->|Iniciar| R[En Ejecucion]
-    R --> S[Seguimiento]
-    S --> T[Avances]
-    S --> U[Evidencias]
-    S --> V[Informes]
-    R -->|Finalizar| W[Finalizado]
-    W -->|Cerrar| X[Cerrado]
-
-    G --> Y[Completar Actividades]
-    Y --> Z[Subir Evidencias]
-
-    H --> AA[Reportes Ejecutivos]
-    AA --> AB[Dashboard KPIs]
-    AA --> AC[Exportar PDF/Excel]
+flowchart LR
+    U([Usuario]) --> F["Frontend<br/>React + Vite"]
+    E["ESP32<br/>DHT11 · MQ-135"] -->|"HTTPS + token de dispositivo"| P
+    F -->|"Inicio de sesión y cuentas"| A["auth-service<br/>Django"]
+    F -->|"REST + JWT"| P["API principal<br/>Django REST Framework"]
+    A --> DA[("Base de cuentas")]
+    P --> DP[("Base principal")]
+    A -.->|"Clave pública RS256"| P
+    A --> X["reCAPTCHA · OAuth · Correo"]
 ```
 
----
+- **`auth-service`** guarda las contraseñas y firma los JWT con una clave privada.
+- **La API principal** valida esos tokens con la clave pública, sin consultar al servicio en cada petición.
+- **El ESP32** usa un token propio por dispositivo. El servidor solo almacena su hash SHA-256.
 
-## Modulo de Acceso (auth-service)
+<details>
+<summary><b>Ciclo de vida de un proyecto</b></summary>
 
-El inicio de sesion, los roles, el reCAPTCHA, el acceso con Google/GitHub/Facebook y la recuperacion de contrasena viven en un **servicio independiente** en [`auth_service/`](auth_service/README.md), con su propia base de datos y su propio despliegue. La API principal solo valida los tokens JWT (RS256) con la clave publica `AUTH_PUBLIC_KEY`.
+```mermaid
+stateDiagram-v2
+    [*] --> BORRADOR
+    BORRADOR --> EN_REVISION: enviar a revisión
+    EN_REVISION --> BORRADOR: rechazar
+    EN_REVISION --> APROBADO: aprobar
+    APROBADO --> EN_EJECUCION: iniciar
+    EN_EJECUCION --> EN_SUSPENSION: suspender
+    EN_SUSPENSION --> EN_EJECUCION: reanudar
+    EN_EJECUCION --> FINALIZADO: finalizar
+    FINALIZADO --> CERRADO: cerrar
+    CERRADO --> [*]
+```
 
-- Guia de instalacion, credenciales y despliegue: [`auth_service/README.md`](auth_service/README.md)
-- Arquitectura y flujos: [`docs/arquitectura/modulo-acceso.md`](docs/arquitectura/modulo-acceso.md)
+Un proyecto también puede pasar a `CANCELADO` desde cualquier estado, salvo `CERRADO`.
 
-## Roles de Usuario
+</details>
 
-| Rol | Nivel | Permisos Principales |
-|:----|:------|:---------------------|
-| **ADMIN** | 5 | Acceso total: gestion de usuarios, instituciones, auditoria, configuracion del sistema |
-| **COORDINADOR** | 4 | Aprobar proyectos, supervisar seguimiento, gestionar convenios, ver reportes |
-| **DOCENTE** | 3 | Crear y gestionar proyectos, registrar avances, subir evidencias, ver reportes propios |
-| **DIRECTIVO** | 2 | Monitorear proyectos, ver dashboards ejecutivos, supervisar convenios |
-| **ESTUDIANTE** | 1 | Completar actividades asignadas, subir evidencias, ver su progreso |
+Más detalle en [Arquitectura del sistema](docs/arquitectura/README.md) y [Módulo de acceso](docs/arquitectura/modulo-acceso.md).
 
----
+## Tecnologías
 
----
+| Capa | Herramientas |
+|:--|:--|
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router, React Hook Form, ApexCharts |
+| **Backend** | Python, Django 6, Django REST Framework, SimpleJWT, drf-spectacular, Authlib |
+| **Datos** | SQLite en desarrollo, PostgreSQL en producción |
+| **IoT** | ESP32, Arduino (C++), DHT11, MQ-135 |
+| **Pruebas** | Django Test, Vitest, Testing Library, MSW, Playwright |
+| **Infraestructura** | Vercel, Render, Docker |
 
-## Instalacion
+## Instalación
 
-### Requisitos Previos
+### Requisitos
 
-| Requisito | Version Minima | Verificar |
-|:----------|:---------------|:----------|
-| Python | 3.10+ | `python --version` |
-| Node.js | 18+ | `node --version` |
-| npm | 9+ | `npm --version` |
-| Git | 2.x | `git --version` |
+- Python 3.12 o superior
+- Node.js 20 o superior
+- Git
 
-### 1. Clonar el Repositorio
+Se necesitan **tres terminales**, una por aplicación.
+
+### 1. Clonar el repositorio e instalar el backend
 
 ```bash
-git clone https://github.com/Cristhval/Proyectos-Vinculaci-n.git
+git clone https://github.com/AlexanderSanchezCS/Proyectos-Vinculaci-n.git
 cd Proyectos-Vinculaci-n
-```
 
-### 2. Configurar el Backend
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt -r auth_service/requirements.txt
 
-```bash
-# Crear entorno virtual
-python -m venv venv
-
-# Activar entorno virtual
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
-# Instalar dependencias
-pip install -r requirements.txt
-```
-
-### 3. Configurar Variables de Entorno
-
-```bash
-# Copiar el archivo de ejemplo
 cp .env.example .env
+cp auth_service/.env.example auth_service/.env
+cp frontend/.env.example frontend/.env
 ```
 
-El archivo `.env` incluye valores por defecto para desarrollo local.
-Ver seccion [Variables de Entorno](#variables-de-entorno) para mas detalles.
+### 2. Generar las claves de los tokens
 
-### 4. Aplicar Migraciones
+```bash
+python auth_service/manage.py generar_claves
+```
+
+El comando imprime tres variables. Reemplace con ellas las líneas vacías que ya existen en cada archivo:
+
+| Variable | Archivo |
+|:--|:--|
+| `JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY` | `auth_service/.env` |
+| `AUTH_PUBLIC_KEY` | `.env` |
+
+> [!IMPORTANT]
+> Sin este paso el inicio de sesión funciona, pero la API principal rechaza los tokens.
+
+### 3. Iniciar el servicio de autenticación (terminal 1)
+
+```bash
+cd auth_service
+python manage.py migrate
+python manage.py sembrar_cuentas   # crea una cuenta de prueba por rol, salvo DIRECTIVO
+python manage.py runserver 8001
+```
+
+### 4. Iniciar la API principal (terminal 2)
+
+Active el entorno virtual y, desde la raíz del repositorio, ejecute:
 
 ```bash
 python manage.py migrate
+python manage.py seed_proyectos_demo   # opcional: proyectos de ejemplo
+python manage.py runserver 8000
 ```
 
-### 5. (Opcional) Poblar Datos de Prueba
+### 5. Iniciar el frontend (terminal 3)
 
 ```bash
-# Crear superusuario administrador
-python manage.py createsuperuser
-
-# Poblar proyectos de ejemplo
-python manage.py seed_proyectos_demo
-```
-
-### 6. Iniciar el Backend
-
-```bash
-python manage.py runserver
-```
-
-Disponible en: `http://127.0.0.1:8000`
-Swagger: `http://127.0.0.1:8000/api/docs/`
-
-### 7. Configurar el Frontend
-
-```bash
-# En una nueva terminal
 cd frontend
 npm install
-cp .env.example .env
-```
-
-### 8. Iniciar el Frontend
-
-```bash
 npm run dev
 ```
 
-Disponible en: `http://localhost:5173`
+Abra <http://localhost:5173> e inicie sesión con una de las [cuentas de demostración](auth_service/README.md#correr-en-local).
 
-### Instalacion con Docker (Alternativa)
+| Aplicación | Dirección local |
+|:--|:--|
+| Frontend | <http://localhost:5173> |
+| API principal (Swagger) | <http://localhost:8000/api/docs/> |
+| Servicio de autenticación (estado) | <http://localhost:8001/salud/> |
 
-Si prefieres usar Docker, solo necesitas un comando:
+> [!NOTE]
+> Use el puerto 5173 para el frontend. Con otro puerto, CORS bloquea las peticiones salvo que lo agregue a la configuración.
+
+<details>
+<summary><b>Alternativa con Docker</b></summary>
+
+Prepare los archivos `.env` y las claves con los pasos 1 y 2. Después cree `frontend/.env.production.local` para que el frontend use los servicios locales y no los de producción:
+
+```dotenv
+VITE_API_URL=/api/v1
+VITE_AUTH_URL=http://localhost:8001/api/auth
+VITE_RECAPTCHA_SITE_KEY=
+```
+
+Levante los servicios y abra <http://localhost>:
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
-Esto levanta tres servicios automaticamente:
+</details>
 
-| Servicio | Puerto | Descripcion |
-|:---------|:-------|:------------|
-| `backend` | `8000` | Django + API REST (Gunicorn) |
-| `frontend` | `80` | React SPA servido con Nginx |
-| `db` | `5432` | PostgreSQL 16 |
+## Variables de entorno
 
-Para poblar datos de prueba en Docker:
+Cada aplicación tiene una plantilla con valores para desarrollo: [`.env.example`](.env.example), [`auth_service/.env.example`](auth_service/.env.example) y [`frontend/.env.example`](frontend/.env.example). Las más importantes son:
+
+| Variable | Aplicación | Uso |
+|:--|:--|:--|
+| `SECRET_KEY` | API y auth | Clave secreta de Django, distinta en cada servicio |
+| `DEBUG` | API y auth | `False` en producción |
+| `DATABASE_URL` | API y auth | Conexión a PostgreSQL. Sin ella se usa SQLite |
+| `AUTH_PUBLIC_KEY` | API | Clave pública para validar los JWT |
+| `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | auth | Par de claves para firmar los JWT |
+| `RECAPTCHA_SECRET_KEY` | auth | Verificación de reCAPTCHA v2 |
+| `EMAIL_EMISOR` | auth | `consola`, `gmail` o `brevo` |
+| `ANTHROPIC_API_KEY` | API | Opcional: borradores de informes con IA |
+| `VITE_API_URL`, `VITE_AUTH_URL` | Frontend | Direcciones de los dos servicios |
+
+> [!WARNING]
+> No suba archivos `.env` ni `config.h` al repositorio: contienen claves y contraseñas. Ambos están en `.gitignore`.
+
+La configuración de Google, GitHub, Facebook y el correo se explica en la [guía de `auth-service`](auth_service/README.md#credenciales-externas).
+
+## Monitoreo IoT
+
+1. Active el **monitoreo ambiental** en un proyecto aprobado o en ejecución.
+2. En la pestaña **Dispositivos**, registre el equipo y copie el token. Se muestra una sola vez.
+3. En `firmware/esp32_sensores/`, copie `config.example.h` como `config.h` y complete el Wi-Fi, la dirección de la API y el token.
+4. Cargue `esp32_sensores.ino` con Arduino IDE. Las conexiones y la calibración están al inicio del archivo.
+
+| Sensor | Variable | Pin por defecto |
+|:--|:--|:--|
+| DHT11 | Temperatura y humedad | GPIO 4 |
+| MQ-135 | CO₂ aproximado | GPIO 34, con divisor de tensión |
+
+Si se pierde el Wi-Fi, el equipo guarda hasta 30 lecturas y las envía al reconectarse.
+
+**¿No tiene el hardware?** Use el simulador, que solo necesita Python:
 
 ```bash
-docker-compose exec backend python manage.py createsuperuser
-docker-compose exec backend python manage.py seed_proyectos_demo
+export IOT_DEVICE_TOKEN='dv_...'      # PowerShell: $env:IOT_DEVICE_TOKEN='dv_...'
+python scripts/simulador_esp32.py
 ```
 
-Accede en: `http://localhost`
+Más detalle en [Módulo de dispositivos](docs/m2-dispositivos/README.md).
 
----
+## API
 
-## Variables de Entorno
+La documentación interactiva se genera con OpenAPI y está en `/api/docs/` (Swagger) y `/api/redoc/` (ReDoc).
 
-### Backend (`.env`)
+| Método | Ruta | Descripción |
+|:--|:--|:--|
+| `POST` | `/api/auth/login/` | Iniciar sesión (`auth-service`) |
+| `POST` | `/api/auth/refresh/` | Renovar el token (`auth-service`) |
+| `GET` `POST` | `/api/v1/proyectos/` | Listar y crear proyectos |
+| `GET` `POST` | `/api/v1/convenios/` | Listar y crear convenios |
+| `GET` `POST` | `/api/v1/avances/` | Listar y registrar avances |
+| `GET` `POST` | `/api/v1/proyectos/{id}/dispositivos/` | Listar y registrar dispositivos |
+| `GET` | `/api/v1/dispositivos/{id}/mediciones/` | Consultar el historial de mediciones |
+| `POST` | `/api/v1/iot/mediciones/` | Enviar una medición desde el dispositivo |
 
-| Variable | Descripcion | Valor por Defecto |
-|:---------|:------------|:-------------------|
-| `DEBUG` | Modo de depuracion | `True` |
-| `SECRET_KEY` | Clave secreta de Django | *(valor por defecto inseguro, cambiar en produccion)* |
-| `ALLOWED_HOSTS` | Hosts permitidos | `localhost,127.0.0.1` |
-| `DB_ENGINE` | Motor de base de datos | `django.db.backends.sqlite3` |
-| `DB_NAME` | Nombre de la BD | `db.sqlite3` |
-| `CORS_ALLOWED_ORIGINS` | Origenes permitidos CORS | `http://localhost:3000,http://localhost:5173` |
+Los usuarios se autentican con `Authorization: Bearer <jwt>` y los dispositivos con `Authorization: Device <token>`. Cada dispositivo puede enviar una medición cada 30 segundos.
 
-### Frontend (`frontend/.env`)
-
-| Variable | Descripcion | Valor por Defecto |
-|:---------|:------------|:-------------------|
-| `VITE_API_URL` | URL base de la API | `http://127.0.0.1:8000/api/v1` |
-
----
-
-## Documentacion de la API
-
-La documentacion interactiva esta disponible en:
-
-- **Swagger UI**: `http://127.0.0.1:8000/api/docs/`
-- **ReDoc**: `http://127.0.0.1:8000/api/redoc/`
-
-### Principales Endpoints
-
-| Metodo | Endpoint | Descripcion |
-|:-------|:---------|:------------|
-| POST | `/api/v1/auth/login/` | Iniciar sesion |
-| POST | `/api/v1/auth/register/` | Registrar usuario |
-| POST | `/api/v1/auth/refresh/` | Renovar access token |
-| GET/POST | `/api/v1/proyectos/` | Listar/Crear proyectos |
-| GET/POST | `/api/v1/convenios/` | Listar/Crear convenios |
-| GET/POST | `/api/v1/avances/` | Listar/Registrar avances |
-| GET | `/api/v1/reportes/dashboard/` | Dashboard ejecutivo |
-| GET | `/api/v1/auditoria/registros/` | Logs de auditoria |
-
-*[Ver documentacion completa en Swagger](http://127.0.0.1:8000/api/docs/)*
-
----
-
-## Estructura del Proyecto
-
-```
-Proyectos-Vinculaci-n/
-|
-+-- core/                          # Base compartida (modelos, permisos, utils)
-+-- usuarios/                      # Autenticacion y gestion de usuarios
-+-- proyectos/                     # Gestion de proyectos (modulo principal)
-+-- convenios/                     # Convenios interinstitucionales
-+-- seguimiento/                   # Avances, evidencias e informes
-+-- reportes/                      # Dashboards y reportes
-+-- auditoria/                     # Trazabilidad y auditoria
-+-- formatos/                      # Formatos institucionales UNL
-|
-+-- proyecto_vinculacion_universidad/  # Configuracion Django (settings, urls)
-|
-+-- frontend/                      # Aplicacion React (SPA)
-|   +-- src/
-|   |   +-- api/                   # Servicios HTTP (1 por modulo backend)
-|   |   +-- components/ui/         # Componentes reutilizables (20+)
-|   |   +-- features/              # Paginas por dominio (11 modulos)
-|   |   +-- hooks/                 # Custom hooks (useAuth, usePermissions)
-|   |   +-- layouts/               # Layouts (Auth, Dashboard, Sidebar)
-|   |   +-- lib/                   # Utilidades (formatters, exportadores)
-|   |   +-- routes/                # Enrutamiento y navegacion
-|   |   +-- store/                 # Estado global (Zustand)
-|   |   +-- types/                 # Interfaces TypeScript por modulo
-|   +-- public/                    # Assets estaticos
-|
-+-- media/                         # Archivos subidos por usuarios
-+-- docs/                          # Documentacion tecnica
-|
-+-- manage.py                      # CLI de Django
-+-- requirements.txt               # Dependencias Python
-+-- .env.example                   # Plantilla de variables de entorno
-+-- .gitignore                     # Archivos excluidos del versionado
-+-- README.md                      # Este archivo
-+-- CONTRIBUTING.md                # Guia de contribucion
-+-- CHANGELOG.md                   # Historial de versiones
-+-- CODE_OF_CONDUCT.md             # Codigo de conducta
-+-- SECURITY.md                    # Politica de seguridad
-+-- LICENSE                        # Licencia del proyecto
-```
-
----
-
-## Buenas Practicas Implementadas
-
-| Practica | Estado | Detalle |
-|:---------|:------:|:--------|
-| Arquitectura modular por dominio | Si | 8 apps Django, cada una con responsabilidad unica |
-| API RESTful con endpoints estandarizados | Si | `/api/v1/[recurso]/` con CRUD completo |
-| Autenticacion JWT | Si | Access + Refresh tokens con rotacion y blacklist |
-| RBAC (Role-Based Access Control) | Si | 5 roles jerarquicos con permisos granulares |
-| Auditoria automatica | Si | Middleware + signals registran todas las acciones |
-| Componentes UI reutilizables | Si | 20+ componentes en `frontend/src/components/ui/` |
-| Tipado estatico TypeScript | Si | Interfaces por modulo, modo estricto |
-| Documentacion de API (OpenAPI) | Si | Swagger + ReDoc via drf-spectacular |
-| Variables de entorno | Si | django-environ + .env.example |
-| Git Flow | Si | Branches: main, develop, feature/* |
-
----
-
-## Guia para Desarrolladores
-
-### Agregar una Nueva App Django
+## Pruebas
 
 ```bash
-# 1. Crear la app
-python manage.py startapp mi_app
+# API principal, desde la raíz
+python manage.py test
 
-# 2. Registrar en settings.py -> INSTALLED_APPS
-# 3. Crear modelos, serializers, views, urls
-# 4. Incluir URLs en proyecto_vinculacion_universidad/urls.py
-# 5. Crear migraciones
-python manage.py makemigrations
-python manage.py migrate
+# Servicio de autenticación
+cd auth_service && python manage.py test
+
+# Frontend
+cd frontend && npm test
+
+# Extremo a extremo: levanta los tres servicios (libere antes los puertos 8000, 8001 y 5173)
+cd frontend
+npx playwright install chromium    # solo la primera vez
+npm run test:e2e
 ```
 
-### Agregar un Nuevo Componente React
+Ejecute cada bloque desde la raíz del repositorio. Los resultados y los errores conocidos del módulo 1 están en el [informe de pruebas](docs/pruebas/m1-informe-pruebas.md).
 
-```bash
-# 1. Crear archivo en src/components/ui/ o src/features/[modulo]/
-# 2. Exportar desde index.ts (si es UI component)
-# 3. Tipar con TypeScript
-# 4. Usar Tailwind CSS para estilos
+## Despliegue
+
+| Componente | Plataforma | Dirección |
+|:--|:--|:--|
+| Frontend | Vercel | <https://vinculacion-unl.vercel.app> |
+| API principal | Render | <https://vinculacion-api-bqoh.onrender.com> |
+| Servicio de autenticación | Render | <https://vinculacion-auth-bqoh.onrender.com> |
+
+La configuración está en [`vercel.json`](vercel.json) y [`render.yaml`](render.yaml). El plan gratuito de Render suspende los servicios sin uso, así que la primera visita puede tardar cerca de un minuto.
+
+## Estructura del repositorio
+
+```text
+.
+├── proyecto_vinculacion_universidad/   Configuración de la API principal
+├── core/                 Permisos, middleware y utilidades compartidas
+├── usuarios/             Perfiles, carreras y validación de tokens
+├── proyectos/            Proyectos, actividades y marco lógico
+├── convenios/            Convenios e instituciones
+├── seguimiento/          Avances, evidencias, informes y alertas
+├── iot/                  Dispositivos y mediciones
+├── reportes/             Paneles y estadísticas
+├── auditoria/            Registro de acciones
+├── formatos/             Formatos institucionales
+├── auth_service/         Servicio de autenticación independiente
+├── frontend/             Aplicación web en React
+├── firmware/             Programa del ESP32
+├── scripts/              Simulador del ESP32 y verificación de rutas
+└── docs/                 Documentación técnica y de usuario
 ```
 
-### Comandos Utiles del Backend
+## Estado del proyecto
 
-```bash
-python manage.py runserver              # Iniciar servidor
-python manage.py migrate                # Aplicar migraciones
-python manage.py makemigrations         # Crear migraciones
-python manage.py createsuperuser        # Crear admin
-python manage.py seed_proyectos_demo    # Poblar datos de prueba
-python manage.py generar_alertas        # Generar alertas de vencimiento
-python manage.py shell                  # Shell de Django
-python manage.py test                   # Ejecutar tests
-```
+| Módulo | Alcance | Estado |
+|:--|:--|:--|
+| **M1** | Gestión de proyectos | Implementado, con correcciones pendientes |
+| **M2** | Dispositivos IoT | Implementado |
+| **M3** | Monitoreo y alertas ambientales | En desarrollo: ya funcionan las lecturas y el historial; faltan las alertas por umbral |
+| **M4** | Panel ambiental | Planificado |
+| **M5** | Geolocalización | Planificado |
 
-### Comandos Utiles del Frontend
+Las tareas técnicas abiertas están en [Pendientes](docs/pendientes.md) y los cambios por versión, en el [historial de cambios](CHANGELOG.md).
 
-```bash
-npm run dev        # Servidor de desarrollo
-npm run build      # Build de produccion
-npm run lint       # Linting
-```
+## Documentación
 
----
+| Documento | Contenido |
+|:--|:--|
+| [Manual de usuario](docs/manual-usuario/README.md) | Uso del sistema según el rol |
+| [Guía del desarrollador](docs/guia-desarrollador/README.md) | Entorno, estándares y comandos |
+| [Arquitectura](docs/arquitectura/README.md) | Módulos, estados y patrones de diseño |
+| [Módulo de acceso](docs/arquitectura/modulo-acceso.md) | Flujos de autenticación y seguridad |
+| [Módulo de dispositivos](docs/m2-dispositivos/README.md) | API, firmware y simulador IoT |
+| [Referencia de la API](docs/api/README.md) | Endpoints y ejemplos |
+| [Documentación del proyecto](docs/documentacion-proyecto/README.md) | Descripción completa del sistema |
 
-## Flujo de Trabajo Git
+## Contribuir
 
-Este proyecto utiliza **Git Flow** con las siguientes ramas:
+1. Cree una rama con el prefijo `feature/` o `fix/`.
+2. Escriba los commits con el formato [Conventional Commits](https://www.conventionalcommits.org/es/), por ejemplo `feat(iot): agregar filtro por fecha`.
+3. Ejecute las pruebas y abra un pull request.
 
-| Rama | Proposito | Protegida |
-|:-----|:----------|:---------:|
-| `main` | Produccion, listo para evaluacion | Si |
-| `develop` | Integracion de nuevas funcionalidades | Si |
-| `feature/*` | Nuevas funcionalidades | No |
-| `fix/*` | Correccion de bugs | No |
+Lea la [guía de contribución](CONTRIBUTING.md) y el [código de conducta](CODE_OF_CONDUCT.md). Para informar una vulnerabilidad, siga la [política de seguridad](SECURITY.md) y no abra un issue público.
 
-### Convencion de Commits (Conventional Commits)
+## Equipo
 
-A partir de la **v1.0.0**, todos los commits deben seguir el formato:
+Proyecto de la asignatura Procesos de Software, Carrera de Computación, Universidad Nacional de Loja.
 
-```
-<tipo>(<alcance>): <descripcion corta>
-
-[opcional: cuerpo del commit]
-
-[opcional: footer con referencias a issues]
-```
-
-### Tipos de Commit
-
-| Tipo | Descripcion | Ejemplo |
-|:-----|:------------|:--------|
-| `feat` | Nueva funcionalidad | `feat(proyectos): agregar filtro por estado` |
-| `fix` | Correccion de bug | `fix(auth): corregir refresh token expirado` |
-| `refactor` | Reestructuracion sin cambio funcional | `refactor(convenios): extraer logica a services.py` |
-| `docs` | Documentacion | `docs: actualizar README con instalacion` |
-| `style` | Cambios de estilo/UI | `style(dashboard): actualizar colores de badges` |
-| `test` | Tests | `test(proyectos): agregar tests de validacion` |
-| `perf` | Mejora de rendimiento | `perf(reportes): optimizar consultas N+1` |
-| `build` | Configuracion de build | `build: actualizar dependencias de pip` |
-| `ci` | Integracion continua | `ci: agregar GitHub Actions para tests` |
-| `chore` | Tareas de mantenimiento | `chore: eliminar archivos innecesarios` |
-
-### Flujo de Trabajo
-
-```
-1. Crear rama desde develop:
-   git checkout develop
-   git pull
-   git checkout -b feature/nombre-funcionalidad
-
-2. Desarrollar y commitear:
-   git add .
-   git commit -m "feat(modulo): descripcion"
-
-3. Push y Pull Request:
-   git push origin feature/nombre-funcionalidad
-   # Crear PR hacia develop
-
-4. Merge despues de revision:
-   git checkout develop
-   git merge feature/nombre-funcionalidad
-
-5. Release a main:
-   git checkout main
-   git merge develop
-   git tag -a v1.0.0 -m "Release v1.0.0"
-```
-
----
-
-## Equipo de Desarrollo
-
-- Alexander Sanchez
-- Cristian Valverde
-- Mateo Rojas
-- David Toledo
-- Jorge Luzuriaga
+- Alexander Sánchez
+- Ariel Tandazo
 - Jean Encalada
-
-**Carrera**: Ingenieria en Sistemas Computacionales
-**Universidad**: Universidad Nacional de Loja
-**Ano**: 2026
-
----
+- Cristhian Valverde
+- Mateo Rojas
 
 ## Licencia
 
-```
-Copyright (c) 2026 Universidad Nacional de Loja
-Todos los derechos reservados.
-
-Este software es propiedad exclusiva de la Universidad Nacional de Loja
-y fue desarrollado como proyecto academico para la carrera de
-Ingenieria en Sistemas Computacionales.
-
-Queda prohibida la reproduccion, distribucion, publica o privada,
-de este software o cualquier parte del mismo, sin autorizacion
-expresa por escrito de la Universidad Nacional de Loja.
-```
-
----
-
-<div align="center">
-
-**Desarrollado para la Universidad Nacional de Loja**
-
-![UNL](https://img.shields.io/badge/Universidad%20Nacional%20de%20Loja-UNL-blue?style=for-the-badge)
-
-</div>
+Copyright © 2026 Universidad Nacional de Loja. Todos los derechos reservados. Consulte el archivo [LICENSE](LICENSE).
