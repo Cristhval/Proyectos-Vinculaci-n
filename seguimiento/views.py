@@ -1,13 +1,21 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.filters import OrderingFilter
 from django_filters.rest_framework import DjangoFilterBackend
 
-from core.permissions import IsCoordinadorOrAdmin, IsDocenteOrAbove
+from core.permissions import (
+	IsCoordinadorOrAdmin,
+	IsDocenteOrAbove,
+	PuedeEliminarEvidencia,
+	PuedeRevisarAvance,
+	puede_registrar_avance,
+)
 from core.utils import api_response
 from usuarios.models import RolUsuario
 from proyectos.models import ParticipanteProyecto
+from proyectos.serializers import CAMPOS_TEXTO_LARGO_PROYECTO
 from .alertas_generator import generar_alerta, recalcular_horas_cumplidas
 
 from .models import (
@@ -32,7 +40,9 @@ from .serializers import (
 
 
 class AvanceViewSet(viewsets.ModelViewSet):
-	queryset = Avance.objects.select_related('actividad', 'registrado_por').all()
+	queryset = Avance.objects.select_related('actividad', 'registrado_por__user').defer(
+		'registrado_por__foto',
+	).prefetch_related('evidencias')
 	serializer_class = AvanceSerializer
 	filter_backends = [DjangoFilterBackend, OrderingFilter]
 	filterset_fields = ['actividad', 'estado', 'registrado_por']
@@ -41,14 +51,21 @@ class AvanceViewSet(viewsets.ModelViewSet):
 	def get_permissions(self):
 		if self.action == 'destroy':
 			return [IsCoordinadorOrAdmin()]
+		# BUG-16: aprobar/rechazar solo el docente responsable, el coordinador o el admin.
+		if self.action in ('aprobar', 'rechazar'):
+			return [PuedeRevisarAvance()]
 		return [IsAuthenticated()]
 
 	def perform_create(self, serializer):
+		# BUG-14: un estudiante solo registra avances en actividades de proyectos en los que participa.
+		perfil = getattr(self.request.user, 'perfil', None)
+		actividad = serializer.validated_data.get('actividad')
+		if not puede_registrar_avance(self.request.user, actividad):
+			raise PermissionDenied('Solo puedes registrar avances en las actividades de los proyectos en los que participas.')
 		# El frontend no envía ``registrado_por``; lo poblamos aquí con el
 		# perfil del usuario autenticado. Sin esto, ``avance.registrado_por``
 		# queda en ``null`` y las acciones del flujo (aprobar/rechazar) no
 		# pueden notificar al autor del avance ni permitirle editarlo.
-		perfil = getattr(self.request.user, 'perfil', None)
 		kwargs = {}
 		if perfil is not None and not serializer.validated_data.get('registrado_por'):
 			kwargs['registrado_por'] = perfil
@@ -246,13 +263,21 @@ class EvidenciaViewSet(viewsets.ModelViewSet):
 	ordering_fields = ['fecha_carga', 'creado_en']
 
 	def get_permissions(self):
+		# BUG-19: solo el autor de la evidencia o un administrador la elimina.
 		if self.action == 'destroy':
-			return [IsCoordinadorOrAdmin()]
+			return [PuedeEliminarEvidencia()]
 		return [IsAuthenticated()]
+
+	def perform_create(self, serializer):
+		# BUG-19: se guarda el autor para poder restringir la eliminación.
+		serializer.save(autor=getattr(self.request.user, 'perfil', None))
 
 
 class InformeViewSet(viewsets.ModelViewSet):
-	queryset = Informe.objects.select_related('proyecto', 'elaborado_por', 'aprobado_por').all()
+	queryset = Informe.objects.select_related('proyecto', 'elaborado_por__user', 'aprobado_por').defer(
+		'elaborado_por__foto', 'aprobado_por__foto',
+		*(f'proyecto__{campo}' for campo in CAMPOS_TEXTO_LARGO_PROYECTO),
+	)
 	filter_backends = [DjangoFilterBackend, OrderingFilter]
 	filterset_fields = ['proyecto', 'tipo', 'estado']
 	ordering_fields = ['fecha_emision', 'creado_en']
@@ -370,7 +395,10 @@ class InformeViewSet(viewsets.ModelViewSet):
 
 
 class AlertaViewSet(viewsets.ReadOnlyModelViewSet):
-	queryset = Alerta.objects.select_related('usuario', 'proyecto', 'convenio').all()
+	# El serializer solo lee el nombre del usuario y los códigos de proyecto/convenio.
+	queryset = Alerta.objects.select_related('usuario__user', 'proyecto', 'convenio').defer(
+		'usuario__foto', *(f'proyecto__{campo}' for campo in CAMPOS_TEXTO_LARGO_PROYECTO),
+	)
 	serializer_class = AlertaSerializer
 	filter_backends = [DjangoFilterBackend, OrderingFilter]
 	filterset_fields = ['usuario', 'proyecto', 'convenio', 'estado', 'prioridad', 'leida']
@@ -402,7 +430,7 @@ class AlertaViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class RevisionViewSet(viewsets.ModelViewSet):
-	queryset = Revision.objects.select_related('proyecto', 'revisor').all()
+	queryset = Revision.objects.select_related('proyecto', 'revisor__user').defer('revisor__foto')
 	serializer_class = RevisionSerializer
 	filter_backends = [DjangoFilterBackend]
 	filterset_fields = ['proyecto', 'revisor', 'decision']
@@ -414,7 +442,7 @@ class RevisionViewSet(viewsets.ModelViewSet):
 
 
 class FlujoValidacionViewSet(viewsets.ModelViewSet):
-	queryset = FlujoValidacion.objects.select_related('proyecto', 'responsable').all()
+	queryset = FlujoValidacion.objects.select_related('proyecto', 'responsable__user').defer('responsable__foto')
 	serializer_class = FlujoValidacionSerializer
 	filter_backends = [DjangoFilterBackend]
 	filterset_fields = ['proyecto', 'estado', 'responsable']

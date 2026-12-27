@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
+import { MarcaUNL } from '@/components/marca/Marca'
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 
 const NAV_LINKS = [
   { label: 'Inicio', href: '#inicio' },
-  { label: 'Proyectos', href: '#proyectos' },
-  { label: 'Convenios', href: '#convenios' },
+  { label: 'Módulos', href: '#modulos' },
+  { label: 'Cómo funciona', href: '#proceso' },
+  { label: 'Preguntas', href: '#preguntas' },
   { label: 'Contacto', href: '#contacto' },
 ]
 
@@ -58,12 +60,7 @@ export default function Navbar() {
       <div className="mx-auto max-w-6xl px-6">
         <div className="flex h-16 items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-btn neu-btn-dark bg-ink text-white text-xs font-semibold">
-              U
-            </div>
-            <span className="text-sm font-semibold text-ink tracking-tight">
-              Vinculación UNL
-            </span>
+            <MarcaUNL />
           </Link>
 
           <nav className="hidden md:flex items-center gap-1">
@@ -81,7 +78,7 @@ export default function Navbar() {
                   {link.label}
                   <span
                     className={clsx(
-                      'absolute bottom-1 left-3.5 right-3.5 h-0.5 bg-blue-600 transition-transform duration-200 origin-left',
+                      'absolute bottom-1 left-3.5 right-3.5 h-0.5 bg-naranja transition-transform duration-200 origin-left',
                       isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
                     )}
                   />

@@ -1,7 +1,7 @@
-{% extends "cuentas/correo/base.html" %}{% load correo %}
+{% extends "cuentas/correo/base.html" %}
 {% block titulo %}Restablece tu contraseña{% endblock %}
 {% block preheader %}Crea una contraseña nueva con este enlace. Vence en {{ minutos }} minutos.{% endblock %}
-{% block icono %}{% recurso_correo 'recuperacion.png' %}{% endblock %}
+{% block etiqueta %}Seguridad de la cuenta{% endblock %}
 {% block encabezado %}Restablece tu contraseña{% endblock %}
 {% block contenido %}
 <p style="margin:0 auto 22px auto;max-width:440px;font-size:16px;line-height:26px;color:#3A4756;">Hola, {{ nombre }}. Recibimos una solicitud para cambiar la contraseña de <strong style="color:#202B38;font-weight:600;">{{ email }}</strong>. Si fuiste tú, continúa desde el siguiente botón.</p>
@@ -13,6 +13,6 @@
 </table>
 <p style="margin:0 0 6px 0;font-size:13px;line-height:20px;color:#3A4756;"><strong style="color:#202B38;">¿No lo solicitaste?</strong> Ignora este correo; tu contraseña no cambiará.</p>
 <p style="margin:0 0 4px 0;font-size:12px;line-height:18px;color:#687586;">Si el botón no funciona, copia este enlace en tu navegador:</p>
-<p style="margin:0 0 36px 0;font-size:12px;line-height:18px;word-break:break-all;"><a href="{{ enlace }}" target="_blank" style="color:#174A7E;text-decoration:underline;">{{ enlace }}</a></p>
+<p style="margin:0 0 36px 0;font-size:12px;line-height:18px;word-break:break-all;"><a href="{{ enlace }}" target="_blank" style="color:#14213A;text-decoration:underline;">{{ enlace }}</a></p>
 {% endblock %}
 {% block motivo_envio %}Recibes este correo porque se pidió restablecer la contraseña de {{ email }}.{% endblock %}

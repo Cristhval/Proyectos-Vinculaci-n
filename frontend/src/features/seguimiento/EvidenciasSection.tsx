@@ -14,6 +14,10 @@ import type { Evidencia, TipoEvidencia } from '@/types/seguimiento'
 import type { PaginatedResponse } from '@/types/common'
 import Modal from '@/components/ui/Modal'
 import ConfirmModal from '@/components/ui/ConfirmModal'
+import ArchivoDisponible from '@/components/ui/ArchivoDisponible'
+import OperationStatusModal from '@/components/ui/OperationStatusModal'
+import { useOperacion } from '@/hooks/useOperacion'
+import { esArchivoImagen, seguimientoDeSubidas } from '@/lib/subidas'
 
 interface EvidenciasSectionProps {
   avanceId?: number
@@ -97,8 +101,7 @@ const EvidenciasSection = forwardRef<EvidenciasSectionHandle, EvidenciasSectionP
           <button
             type="button"
             onClick={() => setShowAdd(true)}
-            className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-md hover:shadow-emerald-500/40 transition-all"
-            style={{ borderRadius: 0 }}
+            className="rounded-btn inline-flex items-center gap-2 px-3 py-2 text-sm font-medium bg-ink text-white hover:bg-ink-2 transition-colors"
           >
             <Plus size={14} /> Agregar evidencia
           </button>
@@ -110,7 +113,7 @@ const EvidenciasSection = forwardRef<EvidenciasSectionHandle, EvidenciasSectionP
           <div className="w-6 h-6 border-[3px] border-line border-t-emerald-600 rounded-full animate-spin" />
         </div>
       ) : evidencias.length === 0 ? (
-        <div className="bg-bg-soft/50 border border-dashed border-[#E5E7EB] rounded p-6 text-center">
+        <div className="bg-bg-soft/50 border border-dashed border-line rounded p-6 text-center">
           <Inbox size={28} className="mx-auto text-ink-light mb-2 opacity-40" />
           <p className="text-xs font-medium text-ink">Sin evidencias adjuntas</p>
         </div>
@@ -139,8 +142,9 @@ const EvidenciasSection = forwardRef<EvidenciasSectionHandle, EvidenciasSectionP
         isOpen={deletingId !== null}
         titulo="¿Eliminar evidencia?"
         mensaje="La evidencia será removida permanentemente del avance. Esta acción no se puede deshacer."
-        confirmLabel="Sí, eliminar"
+        confirmLabel="Eliminar evidencia"
         cancelLabel="Cancelar"
+        tono="peligro"
         onConfirm={handleDelete}
         onCancel={() => setDeletingId(null)}
       />
@@ -167,13 +171,13 @@ function EvidenciaCard({ evidencia, canDelete, onDelete }: EvidenciaCardProps) {
   const tamano = formatSize(evidencia.tamano_archivo)
 
   return (
-    <div className="bg-white border border-[#E5E7EB] p-3 group relative" style={{ borderRadius: '4px' }}>
+    <div className="bg-white border border-line p-3 group relative" style={{ borderRadius: '4px' }}>
       {canDelete && (
         <button
           type="button"
           onClick={onDelete}
           title="Eliminar evidencia"
-          className="absolute top-2 right-2 w-7 h-7 inline-flex items-center justify-center bg-white border border-[#E5E7EB] text-[#DC2626] hover:bg-rose-50 hover:border-rose-200 transition-colors opacity-0 group-hover:opacity-100"
+          className="absolute top-2 right-2 w-7 h-7 inline-flex items-center justify-center bg-white border border-line text-[#DC2626] hover:bg-rose-50 hover:border-rose-200 transition-colors opacity-0 group-hover:opacity-100"
           style={{ borderRadius: '4px' }}
         >
           <X size={14} />
@@ -187,6 +191,7 @@ function EvidenciaCard({ evidencia, canDelete, onDelete }: EvidenciaCardProps) {
             alt={evidencia.titulo}
             className="w-full h-full object-cover"
             loading="lazy"
+            decoding="async"
           />
         </div>
       ) : (
@@ -244,16 +249,18 @@ function EvidenciaCard({ evidencia, canDelete, onDelete }: EvidenciaCardProps) {
             </a>
           )}
           {tipo !== 'ENLACE' && evidencia.archivo && (
-            <a
-              href={evidencia.archivo}
-              target="_blank"
-              rel="noopener noreferrer"
-              download
-              className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-ink bg-bg-soft hover:bg-[#E5E7EB] transition-colors"
-              style={{ borderRadius: '4px' }}
-            >
-              {tipo === 'VIDEO' ? <><Film size={10} /> Ver</> : <><Download size={10} /> Descargar</>}
-            </a>
+            <ArchivoDisponible url={evidencia.archivo} compacto>
+              <a
+                href={evidencia.archivo}
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-ink bg-bg-soft hover:bg-[#E5E7EB] transition-colors"
+                style={{ borderRadius: '4px' }}
+              >
+                {tipo === 'VIDEO' ? <><Film size={10} /> Ver</> : <><Download size={10} /> Descargar</>}
+              </a>
+            </ArchivoDisponible>
           )}
         </div>
       </div>
@@ -305,7 +312,9 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
   const [enlace, setEnlace] = useState('')
   const [archivo, setArchivo] = useState<File | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [saving, setSaving] = useState(false)
+  // Subida con progreso real en OperationStatusModal.
+  const operacion = useOperacion()
+  const saving = operacion.ocupado
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -366,34 +375,40 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
       }
     }
 
-    setSaving(true)
-    try {
-      const fd = new FormData()
-      if (avanceId) {
-        fd.append('avance', String(avanceId))
-      }
-      if (actividadId) {
-        fd.append('actividad', String(actividadId))
-      }
-      fd.append('tipo', tipo)
-      fd.append('titulo', titulo.trim())
-      fd.append('descripcion', descripcion.trim())
-      if (tipo === 'ENLACE') {
-        fd.append('enlace_externo', enlace.trim())
-      } else if (archivo) {
-        fd.append('archivo', archivo)
-      }
-      await evidenciasApi.create(fd)
-      toast.success('Evidencia agregada')
-      onSaved()
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string; message?: string } } }
-      const msg = e?.response?.data?.detail || e?.response?.data?.message || 'Error al agregar evidencia'
-      setErrorMsg(msg)
-      toast.error(msg)
-    } finally {
-      setSaving(false)
+    const fd = new FormData()
+    if (avanceId) {
+      fd.append('avance', String(avanceId))
     }
+    if (actividadId) {
+      fd.append('actividad', String(actividadId))
+    }
+    fd.append('tipo', tipo)
+    fd.append('titulo', titulo.trim())
+    fd.append('descripcion', descripcion.trim())
+    const subeArchivo = tipo !== 'ENLACE' && archivo
+    if (tipo === 'ENLACE') {
+      fd.append('enlace_externo', enlace.trim())
+    } else if (archivo) {
+      fd.append('archivo', archivo)
+    }
+    void operacion.ejecutar(
+      async (senal, informar) => {
+        // Progreso real del archivo (onUploadProgress); un enlace no sube nada: rueda indeterminada.
+        const subida = seguimientoDeSubidas(
+          subeArchivo && archivo ? [{ clave: 'evidencia', tamano: archivo.size, esImagen: esArchivoImagen(archivo) }] : [],
+          informar,
+          senal,
+        )
+        subida.iniciar()
+        await evidenciasApi.create(fd, subida.config('evidencia'))
+        subida.completar('evidencia')
+      },
+      {
+        procesando: { titulo: 'Agregando evidencia…' },
+        exito: { titulo: 'Evidencia agregada correctamente' },
+        alAceptar: () => onSaved(),
+      },
+    )
   }
 
   const acceptAttr = tipo === 'ENLACE' ? undefined : ACCEPT_BY_TIPO[tipo]
@@ -411,7 +426,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-ink bg-white border border-[#0A0A0A] hover:bg-gray-50 transition-colors"
+            className="px-4 py-2 text-sm font-medium text-ink bg-white border border-line hover:bg-gray-50 transition-colors"
             style={{ borderRadius: '4px' }}
           >
             Cancelar
@@ -420,7 +435,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-2 text-sm font-medium text-white bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 text-sm font-medium text-white bg-ink hover:bg-ink-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             style={{ borderRadius: '4px' }}
           >
             {saving ? 'Subiendo...' : 'Agregar evidencia'}
@@ -436,7 +451,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
           <select
             value={tipo}
             onChange={(e) => { setTipo(e.target.value as TipoEvidencia); setArchivo(null); setErrorMsg(null) }}
-            className="w-full px-3 py-2.5 text-sm border border-[#E5E7EB] bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-colors"
+            className="w-full px-3 py-2.5 text-sm border border-line bg-white focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-colors"
             style={{ borderRadius: '4px' }}
           >
             <option value="FOTOGRAFIA">Fotografía</option>
@@ -455,7 +470,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
             type="text"
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
-            className="w-full px-3 py-2.5 text-sm border border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-colors"
+            className="w-full px-3 py-2.5 text-sm border border-line focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-colors"
             style={{ borderRadius: '4px' }}
             placeholder="Ej: Foto registro campo"
           />
@@ -470,7 +485,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
               type="url"
               value={enlace}
               onChange={(e) => setEnlace(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-colors"
+              className="w-full px-3 py-2.5 text-sm border border-line focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-colors"
               style={{ borderRadius: '4px' }}
               placeholder="https://..."
             />
@@ -486,7 +501,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
               className={`flex flex-col items-center justify-center gap-1 px-4 py-5 border-2 border-dashed cursor-pointer transition-colors ${
-                dragging ? 'border-emerald-500 bg-emerald-50' : 'border-[#E5E7EB] bg-bg-soft/50 hover:bg-bg-soft'
+                dragging ? 'border-emerald-500 bg-emerald-50' : 'border-line bg-bg-soft/50 hover:bg-bg-soft'
               }`}
               style={{ borderRadius: '4px' }}
             >
@@ -529,7 +544,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             rows={3}
-            className="w-full px-3 py-2.5 text-sm border border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-colors resize-none"
+            className="w-full px-3 py-2.5 text-sm border border-line focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-colors resize-none"
             style={{ borderRadius: '4px' }}
             placeholder="Descripción opcional de la evidencia..."
           />
@@ -542,6 +557,7 @@ function AgregarEvidenciaModal({ open, onClose, avanceId, actividadId, onSaved }
           </div>
         )}
       </div>
+      <OperationStatusModal operacion={operacion} />
     </Modal>
   )
 }

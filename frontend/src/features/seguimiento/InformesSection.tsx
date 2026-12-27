@@ -20,6 +20,7 @@ import type { Informe } from '@/types/seguimiento'
 import type { PaginatedResponse } from '@/types/common'
 import InformeFormModal from './InformeFormModal'
 import GenerarInformeIAModal from './GenerarInformeIAModal'
+import ArchivoDisponible from '@/components/ui/ArchivoDisponible'
 
 interface InformesSectionProps {
   proyectoId: number
@@ -99,16 +100,14 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
             <button
               type="button"
               onClick={() => setShowIA(true)}
-              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-[#0F172A] hover:bg-[#1E3A8A] transition-colors"
-              style={{ borderRadius: 0 }}
+              className="rounded-btn inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-ink hover:bg-ink-2 transition-colors"
             >
               <Sparkles size={14} /> Generar con IA
             </button>
             <button
               type="button"
               onClick={() => setShowForm(true)}
-              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-md hover:shadow-emerald-500/40 transition-all"
-              style={{ borderRadius: 0 }}
+              className="rounded-btn inline-flex items-center gap-2 px-3 py-2 text-sm font-medium bg-ink text-white hover:bg-ink-2 transition-colors"
             >
               <Plus size={14} /> Nuevo informe
             </button>
@@ -118,7 +117,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="w-8 h-8 border-[3px] border-[#E5E7EB] border-t-[#16A34A] rounded-full animate-spin" />
+          <div className="w-8 h-8 border-[3px] border-line border-t-[#16A34A] rounded-full animate-spin" />
         </div>
       ) : informes.length === 0 ? (
         <div className="bg-white text-left" style={{ border: '0.5px solid #E5E7EB', borderRadius: '8px', padding: '48px 24px' }}>
@@ -131,7 +130,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
       ) : (
         <div className="bg-white overflow-hidden" style={{ border: '0.5px solid #E5E7EB', borderRadius: '8px' }}>
           <table className="w-full text-sm">
-            <thead className="bg-[#F9FAFB]" style={{ borderBottom: '0.5px solid #E5E7EB' }}>
+            <thead className="bg-bg-soft" style={{ borderBottom: '0.5px solid #E5E7EB' }}>
               <tr>
                 <th className="text-left px-4 py-3 text-[11px] font-semibold text-[#0A0A0A] uppercase tracking-wider">N.°</th>
                 <th className="text-left px-4 py-3 text-[11px] font-semibold text-[#0A0A0A] uppercase tracking-wider">Título</th>
@@ -143,7 +142,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
             </thead>
             <tbody className="divide-y divide-[#F3F4F6]">
               {informes.map((inf, i) => {
-                const tipoBadge = TIPO_INFORME_BADGE[inf.tipo] || 'bg-[#E5E7EB] text-[#374151]'
+                const tipoBadge = TIPO_INFORME_BADGE[inf.tipo] || 'bg-[#E5E7EB] text-ink-texto'
                 const tipoLabel = TIPO_INFORME_LABELS[inf.tipo] || inf.tipo
                 const estadoStyle = ESTADO_INFORME_BADGE[inf.estado] ?? ESTADO_INFORME_BADGE.PENDIENTE!
                 const estadoLabel = ESTADO_INFORME_LABELS[inf.estado] || inf.estado
@@ -152,7 +151,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
                   .split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
 
                 return (
-                  <tr key={inf.id} className={`${i % 2 === 0 ? 'bg-white' : 'bg-[#F9FAFB]'} hover:bg-[#F0FDF4] transition-colors duration-150`}>
+                  <tr key={inf.id} className={`${i % 2 === 0 ? 'bg-white' : 'bg-bg-soft'} hover:bg-bg-soft transition-colors duration-150`}>
                     {/* N° */}
                     <td className="px-4 py-3.5">
                       <span className="text-xs font-mono text-[#6B7280]">{inf.numero}</span>
@@ -161,7 +160,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
                     {/* Título */}
                     <td className="px-4 py-3.5 min-w-[240px]">
                       <div className="flex items-start gap-3 min-w-0">
-                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${tipoIconBg[inf.tipo] || 'bg-[#E5E7EB] text-[#374151]'}`}>
+                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${tipoIconBg[inf.tipo] || 'bg-[#E5E7EB] text-ink-texto'}`}>
                           <TipoIconComp size={16} />
                         </div>
                         <div className="min-w-0 flex-1 space-y-1">
@@ -185,7 +184,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
                               </Tooltip>
                             )}
                           </div>
-                          <p className="font-medium text-[#374151] text-[13px] leading-tight truncate">{inf.titulo}</p>
+                          <p className="font-medium text-ink-texto text-[13px] leading-tight truncate">{inf.titulo}</p>
                           {inf.resumen && (
                             <p className="text-[11px] text-[#6B7280] line-clamp-1">{inf.resumen}</p>
                           )}
@@ -229,7 +228,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
                             {inicialesAutor}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-medium text-[#374151] truncate">{inf.elaborado_por_nombre}</p>
+                            <p className="text-xs font-medium text-ink-texto truncate">{inf.elaborado_por_nombre}</p>
                             {inf.fecha_emision && (
                               <p className="text-[10px] text-[#6B7280] flex items-center gap-1">
                                 <Clock size={10} />
@@ -247,22 +246,24 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
                     <td className="px-4 py-3.5 text-left">
                       <div className="flex items-center justify-start gap-1">
                         {inf.archivo && (
-                          <a
-                            href={inf.archivo}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download
-                            title="Descargar PDF"
-                            className="p-1.5 text-[#16A34A] hover:bg-emerald-600 hover:text-white transition-colors"
-                          >
-                            <Download size={14} />
-                          </a>
+                          <ArchivoDisponible url={inf.archivo} compacto>
+                            <a
+                              href={inf.archivo}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download
+                              title="Descargar PDF"
+                              className="p-1.5 text-ink hover:bg-ink hover:text-white transition-colors"
+                            >
+                              <Download size={14} />
+                            </a>
+                          </ArchivoDisponible>
                         )}
                         <button
                           type="button"
                           onClick={() => setViewInforme(inf)}
                           title="Ver detalles"
-                          className="p-1.5 text-[#0F172A] hover:bg-[#0F172A] hover:text-white transition-colors"
+                          className="p-1.5 text-[#0F172A] hover:bg-ink hover:text-white transition-colors"
                         >
                           <Eye size={14} />
                         </button>
@@ -271,7 +272,7 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
                             type="button"
                             onClick={() => setEditInforme(inf)}
                             title="Editar informe"
-                            className="p-1.5 text-[#16A34A] hover:bg-emerald-600 hover:text-white transition-colors"
+                            className="p-1.5 text-ink hover:bg-ink hover:text-white transition-colors"
                           >
                             <Pencil size={14} />
                           </button>
@@ -328,8 +329,9 @@ export default function InformesSection({ proyectoId, responsableId }: InformesS
         isOpen={deleteInforme !== null}
         titulo="¿Eliminar informe?"
         mensaje={`El informe ${deleteInforme?.titulo || ''} será eliminado permanentemente. Esta acción no se puede deshacer.`}
-        confirmLabel="Sí, eliminar"
+        confirmLabel="Eliminar informe"
         cancelLabel="Cancelar"
+        tono="peligro"
         onConfirm={handleDelete}
         onCancel={() => setDeleteInforme(null)}
       />
@@ -366,7 +368,7 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
   if (!visible) return null
 
   const tipoLabel = TIPO_INFORME_LABELS[visible.tipo] || visible.tipo
-  const tipoBadge = TIPO_INFORME_BADGE[visible.tipo] || 'bg-[#E5E7EB] text-[#374151]'
+  const tipoBadge = TIPO_INFORME_BADGE[visible.tipo] || 'bg-[#E5E7EB] text-ink-texto'
   const estadoStyle = ESTADO_INFORME_BADGE[visible.estado] ?? ESTADO_INFORME_BADGE.PENDIENTE!
   const estadoLabel = ESTADO_INFORME_LABELS[visible.estado] || visible.estado
 
@@ -390,22 +392,22 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-ink bg-white border border-[#0A0A0A] hover:bg-gray-50 transition-colors"
-            style={{ borderRadius: 0 }}
+            className="rounded-btn px-4 py-2 text-sm font-medium text-ink bg-white border border-line hover:bg-gray-50 transition-colors"
           >
             Cerrar
           </button>
           {visible.archivo && (
-            <a
-              href={visible.archivo}
-              target="_blank"
-              rel="noopener noreferrer"
-              download
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#16A34A] hover:bg-[#15803D] transition-colors"
-              style={{ borderRadius: 0 }}
-            >
-              <Download size={14} /> Descargar PDF
-            </a>
+            <ArchivoDisponible url={visible.archivo}>
+              <a
+                href={visible.archivo}
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                className="rounded-btn inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-ink hover:bg-ink-2 transition-colors"
+              >
+                <Download size={14} /> Descargar PDF
+              </a>
+            </ArchivoDisponible>
           )}
         </>
       }
@@ -439,8 +441,8 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {visible.periodo_inicio && visible.periodo_fin && (
-              <div className="flex items-start gap-2.5 p-3 bg-[#F9FAFB] border border-[#F3F4F6]">
-                <div className="w-7 h-7 rounded bg-white border border-[#E5E7EB] flex items-center justify-center flex-shrink-0">
+              <div className="flex items-start gap-2.5 p-3 bg-bg-soft border border-[#F3F4F6]">
+                <div className="w-7 h-7 rounded bg-white border border-line flex items-center justify-center flex-shrink-0">
                   <Calendar size={13} className="text-ink-muted" />
                 </div>
                 <div className="min-w-0">
@@ -452,7 +454,7 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
               </div>
             )}
             {visible.elaborado_por_nombre && (
-              <div className="flex items-start gap-2.5 p-3 bg-[#F9FAFB] border border-[#F3F4F6]">
+              <div className="flex items-start gap-2.5 p-3 bg-bg-soft border border-[#F3F4F6]">
                 <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">
                   {inicialesAutor}
                 </div>
@@ -463,8 +465,8 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
               </div>
             )}
             {visible.fecha_emision && (
-              <div className="flex items-start gap-2.5 p-3 bg-[#F9FAFB] border border-[#F3F4F6]">
-                <div className="w-7 h-7 rounded bg-white border border-[#E5E7EB] flex items-center justify-center flex-shrink-0">
+              <div className="flex items-start gap-2.5 p-3 bg-bg-soft border border-[#F3F4F6]">
+                <div className="w-7 h-7 rounded bg-white border border-line flex items-center justify-center flex-shrink-0">
                   <Clock size={13} className="text-ink-muted" />
                 </div>
                 <div className="min-w-0">
@@ -474,8 +476,8 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
               </div>
             )}
             {visible.creado_en && (
-              <div className="flex items-start gap-2.5 p-3 bg-[#F9FAFB] border border-[#F3F4F6]">
-                <div className="w-7 h-7 rounded bg-white border border-[#E5E7EB] flex items-center justify-center flex-shrink-0">
+              <div className="flex items-start gap-2.5 p-3 bg-bg-soft border border-[#F3F4F6]">
+                <div className="w-7 h-7 rounded bg-white border border-line flex items-center justify-center flex-shrink-0">
                   <FileText size={13} className="text-ink-muted" />
                 </div>
                 <div className="min-w-0">
@@ -491,7 +493,7 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
               <div className="flex items-center gap-2 mb-2 pb-2 border-b border-[#F3F4F6]">
                 <h3 className="text-[12px] font-bold uppercase tracking-wider text-ink">Resumen ejecutivo</h3>
               </div>
-              <div className="pl-4 border-l-2 border-[#E5E7EB] py-3 pr-3">
+              <div className="pl-4 border-l-2 border-line py-3 pr-3">
                 <p className="text-[13.5px] text-ink leading-relaxed whitespace-pre-line italic">
                   {visible.resumen}
                 </p>
@@ -507,7 +509,7 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
                   · {visible.contenido.length} caracteres
                 </span>
               </div>
-              <div className="bg-white border border-[#E5E7EB] p-5 max-h-[420px] overflow-y-auto">
+              <div className="bg-white border border-line p-5 max-h-[420px] overflow-y-auto">
                 <div className="text-[13.5px] text-ink leading-[1.75] whitespace-pre-wrap break-words">
                   {visible.contenido}
                 </div>
@@ -520,7 +522,7 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
               <div className="flex items-center gap-2 mb-2 pb-2 border-b border-[#F3F4F6]">
                 <h3 className="text-[12px] font-bold uppercase tracking-wider text-ink">Observaciones</h3>
               </div>
-              <div className="bg-[#F9FAFB] border border-[#E5E7EB] p-3 flex items-start gap-2">
+              <div className="bg-bg-soft border border-line p-3 flex items-start gap-2">
                 <AlertCircle size={14} className="text-ink-muted flex-shrink-0 mt-0.5" />
                 <p className="text-[13px] text-ink leading-relaxed whitespace-pre-line">
                   {visible.observaciones}
@@ -532,14 +534,16 @@ function VerInformeModal({ open, onClose, informe }: VerInformeModalProps) {
           <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#F3F4F6] text-[10.5px] text-ink-muted">
             <span>Actualizado: {formatDateTime(visible.actualizado_en)}</span>
             {visible.archivo && (
-              <a
-                href={visible.archivo}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
-              >
-                <Download size={11} /> Archivo adjunto
-              </a>
+              <ArchivoDisponible url={visible.archivo} compacto>
+                <a
+                  href={visible.archivo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-ink underline-offset-2 hover:underline"
+                >
+                  <Download size={11} /> Archivo adjunto
+                </a>
+              </ArchivoDisponible>
             )}
           </div>
         </div>

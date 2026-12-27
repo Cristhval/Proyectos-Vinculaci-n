@@ -12,8 +12,10 @@ import { formatDateTime } from '@/lib/formatters'
 import type { Alerta } from '@/types/seguimiento'
 import type { PaginatedResponse } from '@/types/common'
 import { solicitudesApi } from '@/api/solicitudes'
+import { invalidarCache } from '@/lib/cachePeticiones'
 import type { SolicitudAcceso } from '@/types/solicitudes'
 import SolicitudAccesoModal from '@/features/usuarios/components/SolicitudAccesoModal'
+import AvisoPerfilPendiente from './AvisoPerfilPendiente'
 
 type NotifFilter = 'PENDIENTE' | 'TODAS'
 type TimeGroup = 'HOY' | 'AYER' | 'ESTA_SEMANA' | 'ANTERIOR'
@@ -42,7 +44,10 @@ function getTimeGroup(dateStr: string): TimeGroup {
 }
 
 export default function DashboardLayout() {
-  const { sidebarOpen, toggleSidebar, setSidebarOpen } = useUiStore()
+  // Selectores puntuales: el layout no se vuelve a renderizar por otros cambios del store.
+  const sidebarOpen = useUiStore((s) => s.sidebarOpen)
+  const toggleSidebar = useUiStore((s) => s.toggleSidebar)
+  const setSidebarOpen = useUiStore((s) => s.setSidebarOpen)
   const user = useAuthStore((state) => state.user)
   const { logout } = useAuth()
   const navigate = useNavigate()
@@ -52,6 +57,26 @@ export default function DashboardLayout() {
   const [notifFilter, setNotifFilter] = useState<NotifFilter>('PENDIENTE')
   const avatarUrl = urlFoto(user?.foto_token)
   const pendientesPerfil = user?.campos_pendientes ?? []
+
+  // Lleva al campo del perfil indicado en el ancla (#telefono, #direccion…) cuando la página ya lo pintó.
+  useEffect(() => {
+    const id = location.hash.slice(1)
+    if (!id) return
+    let intentos = 0
+    let marco = 0
+    const buscar = () => {
+      const el = document.getElementById(id)
+      if (el) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        el.focus({ preventScroll: true })
+      } else if (intentos++ < 60) {
+        marco = requestAnimationFrame(buscar)
+      }
+    }
+    marco = requestAnimationFrame(buscar)
+    return () => cancelAnimationFrame(marco)
+  }, [location.pathname, location.hash])
+
   const [alertas, setAlertas] = useState<Alerta[]>([])
   const [contadorPendientes, setContadorPendientes] = useState(0)
   const [contadorSolicitudes, setContadorSolicitudes] = useState(0)
@@ -64,6 +89,11 @@ export default function DashboardLayout() {
   const contadorSolicitudesAnterior = useRef<number | null>(null)
 
   const rol = user?.rol || ''
+  // Estable entre renders: junto con memo(Sidebar), el menú no se vuelve a dibujar cada vez
+  // que cambian los contadores o se abre el panel de notificaciones.
+  const cerrarSidebarEnMovil = useCallback(() => {
+    if (window.innerWidth < 768) setSidebarOpen(false)
+  }, [setSidebarOpen])
   const alertasPath = `/${rol.toLowerCase()}/alertas`
 
   useEffect(() => {
@@ -122,6 +152,8 @@ export default function DashboardLayout() {
           return
         }
         if (anterior !== null && actual > anterior) {
+          // Llegaron solicitudes nuevas: la lista debe venir del servidor, no de la caché.
+          invalidarCache('solicitudes:pendientes')
           solicitudesApi.pendientes()
             .then(({ data: respuesta }) => {
               const nuevas = solicitudesConocidas.current
@@ -257,7 +289,7 @@ export default function DashboardLayout() {
   const totalNotificaciones = contadorPendientes + (user?.rol === 'ADMIN' ? contadorSolicitudes : 0)
 
   return (
-    <div className="h-screen overflow-hidden flex bg-bg-soft">
+    <div className="h-screen overflow-hidden flex bg-panel-fondo">
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/40 z-40 md:hidden"
@@ -270,7 +302,7 @@ export default function DashboardLayout() {
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0 md:w-0 md:overflow-hidden'}
         `}
       >
-        <Sidebar open={sidebarOpen} onNavigate={() => { if (window.innerWidth < 768) setSidebarOpen(false) }} />
+        <Sidebar open={sidebarOpen} onNavigate={cerrarSidebarEnMovil} />
       </div>
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-14 md:h-16 bg-white border-b border-line flex items-center justify-between px-3 md:px-6">
@@ -334,7 +366,7 @@ export default function DashboardLayout() {
                       <div className="flex items-center gap-2">
                         <h2 className="text-[15px] font-semibold text-ink tracking-tight">Notificaciones</h2>
                         {totalNotificaciones > 0 && (
-                          <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 bg-emerald-600 text-white text-[10.5px] font-semibold tabular-nums">
+                          <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-white text-[10.5px] font-semibold tabular-nums">
                             {totalNotificaciones > 99 ? '99+' : totalNotificaciones}
                           </span>
                         )}
@@ -464,7 +496,7 @@ export default function DashboardLayout() {
                                 >
                                   {isUnread && (
                                     <span
-                                      className="mt-1.5 flex-shrink-0 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100"
+                                      className="mt-1.5 flex-shrink-0 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-blue-100"
                                       title="No leída"
                                     />
                                   )}
@@ -527,10 +559,13 @@ export default function DashboardLayout() {
                     <img
                       src={avatarUrl}
                       alt="Avatar"
+                      width={32}
+                      height={32}
+                      decoding="async"
                       className="w-8 h-8 rounded-full object-cover border border-line"
                     />
                   ) : (
-                    <div className="w-8 h-8 rounded-full bg-accent/10 text-accent flex items-center justify-center text-xs font-semibold border border-accent/20">
+                    <div className="w-8 h-8 rounded-full bg-naranja-suave text-naranja-hover flex items-center justify-center text-xs font-semibold border border-naranja/20">
                       {initials}
                     </div>
                   )}
@@ -562,7 +597,7 @@ export default function DashboardLayout() {
                       >
                         <User size={16} className="text-ink-muted" />
                         Mi perfil
-                        {pendientesPerfil.length > 0 && <span className="ml-auto h-2 w-2 rounded-full bg-amber-500" aria-label="Perfil incompleto" />}
+                        {pendientesPerfil.length > 0 && <span className="ml-auto h-2 w-2 rounded-full bg-naranja" aria-label="Perfil incompleto" />}
                       </button>
                     </div>
                     <div className="border-t border-line py-1">
@@ -580,16 +615,9 @@ export default function DashboardLayout() {
             )}
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6 overflow-auto">
-          {pendientesPerfil.length > 0 && location.pathname !== '/perfil' && (
-            <div className="mb-6 flex flex-col gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-amber-900">
-                <span className="font-semibold">Completa tu perfil.</span> Falta: {pendientesPerfil.map((p) => p.etiqueta).join(', ')}.
-              </p>
-              <button onClick={() => navigate('/perfil')} className="self-start rounded-btn bg-amber-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-amber-950 sm:self-auto">
-                Completar perfil
-              </button>
-            </div>
+        <main className="panel-main flex-1 p-4 md:p-8 overflow-auto">
+          {location.pathname !== '/perfil' && (
+            <AvisoPerfilPendiente pendientes={pendientesPerfil} onCompletar={(ruta) => navigate(ruta)} />
           )}
           <Outlet />
         </main>

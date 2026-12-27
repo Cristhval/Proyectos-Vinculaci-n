@@ -10,6 +10,9 @@ class TipoAccion(models.TextChoices):
 	APROBAR = 'APROBAR', 'Aprobar'
 	RECHAZAR = 'RECHAZAR', 'Rechazar'
 	INICIAR_SESION = 'INICIAR_SESION', 'Iniciar sesion'
+	MONITOREO = 'MONITOREO', 'Cambiar monitoreo'
+	BAJA = 'BAJA', 'Dar de baja'
+	REGENERAR_TOKEN = 'REGENERAR_TOKEN', 'Regenerar token'
 
 
 class Auditoria(TimeStampedModel):
@@ -22,6 +25,11 @@ class Auditoria(TimeStampedModel):
 
 	class Meta:
 		ordering = ['-creado_en']
+		indexes = [
+			models.Index(fields=['-creado_en'], name='auditoria_creado_idx'),
+			models.Index(fields=['entidad', 'entidad_id'], name='auditoria_entidad_idx'),
+			models.Index(fields=['accion'], name='auditoria_accion_idx'),
+		]
 		verbose_name = 'Auditoria'
 		verbose_name_plural = 'Auditorias'
 

@@ -6,7 +6,10 @@ import {
   FileText,
   Download,
   FolderOpen,
-  Trash2,
+  BookOpen,
+  GraduationCap,
+  HardDrive,
+  Tag,
   Upload,
   X,
   FileSpreadsheet,
@@ -16,6 +19,10 @@ import { formatosApi } from '@/api/formatos'
 import type { Formato, NivelFormato, TipoFormato } from '@/types/formatos'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import Spinner from '@/components/ui/Spinner'
+import ActionIcon from '@/components/ui/ActionIcon'
+import Pildora from '@/components/ui/Pildora'
+import BotonActualizar from '@/components/ui/BotonActualizar'
+import { CampoForm, SeccionForm, inputForm, BOTON_CANCELAR, BOTON_PRINCIPAL } from '@/components/ui/CampoForm'
 
 const TIPO_LABELS: Record<TipoFormato, string> = {
   GUIA: 'Guía metodológica',
@@ -127,9 +134,8 @@ function UploadModalPortal({
       onClick={handleClose}
     >
       <div
-        className="bg-white w-full max-w-lg mx-4"
+        className="bg-white w-full max-w-lg mx-4 rounded-2xl shadow-2xl"
         style={{
-          borderRadius: 0,
           padding: '28px',
           position: 'relative',
           transform: animate ? 'scale(1) translateY(0)' : 'scale(0.92) translateY(12px)',
@@ -139,56 +145,47 @@ function UploadModalPortal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-bold text-ink">
-            Subir formato institucional
-          </h2>
+          <div>
+            <h2 className="text-lg font-bold text-ink">Subir formato institucional</h2>
+            <p className="mt-0.5 text-sm text-ink-muted">Documento oficial disponible para descarga.</p>
+          </div>
           <button
+            type="button"
             onClick={handleClose}
-            className="text-gray-400 hover:text-gray-600"
+            aria-label="Cerrar"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-btn text-ink-light hover:bg-[#EEF1F5] hover:text-ink transition-colors"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Nombre del documento <span className="text-red-500">*</span>
-            </label>
+          <CampoForm label="Nombre del documento" requerido icono={FileText}>
             <input
               type="text"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Ej: Formato para Formular Proyectos de Vinculación con la Sociedad"
-              className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"
-              style={{ borderRadius: 0 }}
+              className={inputForm()}
               required
             />
-          </div>
+          </CampoForm>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Nivel <span className="text-red-500">*</span>
-              </label>
+            <CampoForm label="Nivel" requerido icono={GraduationCap} select>
               <select
                 value={nivelForm}
                 onChange={(e) => setNivelForm(e.target.value as NivelFormato)}
-                className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"
-                style={{ borderRadius: 0 }}
+                className={inputForm(undefined, { select: true })}
                 required
               >
                 <option value="PREGRADO">Pregrado</option>
                 <option value="POSGRADO">Posgrado</option>
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Tipo <span className="text-red-500">*</span>
-              </label>
+            </CampoForm>
+            <CampoForm label="Tipo" requerido icono={Tag} select>
               <select
                 value={tipoForm}
                 onChange={(e) => setTipoForm(e.target.value as TipoFormato)}
-                className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"
-                style={{ borderRadius: 0 }}
+                className={inputForm(undefined, { select: true })}
                 required
               >
                 <option value="GUIA">Guía metodológica</option>
@@ -196,23 +193,20 @@ function UploadModalPortal({
                 <option value="AVANCE">Informe de Avance</option>
                 <option value="FINAL">Informe Final</option>
               </select>
-            </div>
+            </CampoForm>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Descripción
-            </label>
+          <CampoForm label="Descripción">
             <textarea
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               rows={3}
-              className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-emerald-600 resize-none"
-              style={{ borderRadius: 0 }}
+              placeholder="Descripción breve del documento..."
+              className={`${inputForm(undefined, { area: true })} resize-none`}
             />
-          </div>
+          </CampoForm>
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Archivo <span className="text-red-500">*</span>
+            <label className="mb-1.5 block text-xs font-medium text-ink">
+              Archivo<span className="ml-0.5 text-naranja">*</span>
             </label>
             <div
               onDragEnter={onDrag}
@@ -220,25 +214,22 @@ function UploadModalPortal({
               onDragOver={onDrag}
               onDrop={onDrop}
               onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed cursor-pointer text-center transition-colors"
-              style={{
-                borderColor: dragActive ? '#16A34A' : '#D1D5DB',
-                borderRadius: 0,
-                padding: '24px',
-              }}
+              className={`cursor-pointer rounded-xl border-[1.5px] border-dashed p-6 text-center transition-colors ${
+                dragActive ? 'border-naranja bg-naranja-suave' : 'border-[#CBD5E1] bg-[#F8FAFC] hover:border-naranja/60'
+              }`}
             >
-              <Upload size={24} className="mx-auto text-gray-400 mb-2" />
-              <p className="text-xs text-gray-600">
+              <Upload size={22} strokeWidth={1.8} className="mx-auto text-naranja mb-2" />
+              <p className="text-xs text-ink-muted">
                 {archivo ? (
                   <>
-                    <span className="font-medium text-gray-900">{archivo.name}</span>{' '}
+                    <span className="font-medium text-ink">{archivo.name}</span>{' '}
                     ({formatSize(Math.round(archivo.size / 1024))})
                   </>
                 ) : (
                   'Arrastra un archivo aquí o haz clic para seleccionar'
                 )}
               </p>
-              <p className="text-[10px] text-gray-400 mt-1">
+              <p className="text-[10px] text-ink-light mt-1">
                 PDF, DOCX, XLSX · Máx. 10MB
               </p>
               <input
@@ -256,16 +247,14 @@ function UploadModalPortal({
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2 text-sm font-medium border border-gray-900 text-gray-900 hover:bg-gray-50 transition-colors"
-              style={{ borderRadius: 0 }}
+              className={BOTON_CANCELAR}
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-60"
-              style={{ borderRadius: 0 }}
+              className={BOTON_PRINCIPAL}
             >
               {submitting ? 'Subiendo...' : 'Subir formato'}
             </button>
@@ -429,44 +418,49 @@ export default function FormatosPage() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink tracking-tight">
-            Formatos Institucionales
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight leading-tight">
+              Formatos Institucionales
+            </h1>
+            {!loading && (
+              <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-naranja-suave text-naranja-hover">
+                {formatos.length} en {activeTab === 'PREGRADO' ? 'pregrado' : 'posgrado'}
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-ink-muted max-w-2xl">
             Documentos oficiales para la formulación y seguimiento de proyectos de
             vinculación, según la normativa de la UNL
           </p>
         </div>
-        {isAdmin() && (
-          <button
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition-colors shrink-0"
-            style={{ borderRadius: 0 }}
-          >
-            <Upload size={16} />
-            + Subir formato
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <BotonActualizar onActualizar={() => fetchFormatos()} mensaje="Formatos actualizados" />
+          {isAdmin() && (
+            <button
+              onClick={() => setModalOpen(true)}
+              className="rounded-btn inline-flex h-9 items-center gap-2 px-4 bg-naranja text-white text-sm font-semibold hover:bg-naranja-hover transition-colors"
+            >
+              <Upload size={15} />
+              Subir formato
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200">
+      <div className="flex border-b border-line">
         {(['PREGRADO', 'POSGRADO'] as NivelFormato[]).map((n) => (
           <button
             key={n}
             onClick={() => setActiveTab(n)}
-            className="px-6 py-3 text-sm transition-colors relative"
-            style={{
-              color: activeTab === n ? '#111827' : '#6B7280',
-              fontWeight: activeTab === n ? 500 : 400,
-            }}
+            className={`relative inline-flex items-center gap-2 px-5 py-3 text-sm transition-colors ${
+              activeTab === n ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+            }`}
           >
+            {n === 'PREGRADO' ? <BookOpen size={15} strokeWidth={1.9} /> : <GraduationCap size={15} strokeWidth={1.9} />}
             {n === 'PREGRADO' ? 'Pregrado' : 'Posgrado'}
             {activeTab === n && (
-              <span
-                className="absolute bottom-0 left-0 right-0 h-0.5"
-                style={{ backgroundColor: '#16A34A' }}
-              />
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-naranja" />
             )}
           </button>
         ))}
@@ -479,18 +473,19 @@ export default function FormatosPage() {
         </div>
       ) : !hasAny ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <FolderOpen size={48} className="text-gray-300 mb-4" />
-          <p className="text-sm text-gray-500">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F3F6FA]">
+            <FolderOpen size={26} strokeWidth={1.6} className="text-ink-light" />
+          </div>
+          <p className="text-sm text-ink-muted">
             No hay formatos disponibles para este nivel todavía
           </p>
           {isAdmin() && (
             <button
               onClick={() => setModalOpen(true)}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition-colors"
-              style={{ borderRadius: 0 }}
+              className="rounded-btn mt-4 inline-flex h-9 items-center gap-2 px-4 bg-naranja text-white text-sm font-semibold hover:bg-naranja-hover transition-colors"
             >
-              <Upload size={16} />
-              + Subir formato
+              <Upload size={15} />
+              Subir formato
             </button>
           )}
         </div>
@@ -500,18 +495,13 @@ export default function FormatosPage() {
             const lista = grouped[tipo]
             return (
               <div key={tipo}>
-                <h3
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color: '#6B7280',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    marginBottom: '12px',
-                  }}
-                >
-                  {TIPO_LABELS[tipo]}:
-                </h3>
+                <div className="mb-3 flex items-center gap-2">
+                  <SeccionForm>{TIPO_LABELS[tipo]}</SeccionForm>
+                  <span className="text-[11px] text-ink-light">{lista.length}</span>
+                </div>
+                {lista.length === 0 && (
+                  <p className="rounded-xl border border-dashed border-line px-5 py-4 text-xs text-ink-light">Sin documentos en esta sección.</p>
+                )}
                 {lista.length > 0 &&
                   lista.map((f) => {
                     const ext = getFileExtension(f.archivo)
@@ -519,45 +509,32 @@ export default function FormatosPage() {
                     return (
                       <div
                         key={f.id}
-                        className="bg-white flex items-center justify-between"
-                        style={{
-                          border: '0.5px solid #E5E7EB',
-                          borderRadius: '8px',
-                          padding: '16px 20px',
-                          marginBottom: '12px',
-                        }}
+                        className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#EDF0F5] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(20,33,58,0.06)] transition-shadow hover:shadow-[0_4px_12px_rgba(20,33,58,0.08)]"
                       >
                         <div className="flex items-center gap-4 min-w-0">
-                          <div className="flex-shrink-0">
-                            <Icon size={28} style={{ color }} />
+                          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[#F3F6FA]">
+                            <Icon size={22} strokeWidth={1.7} style={{ color }} />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-gray-900 truncate">
+                            <p className="text-sm font-semibold text-ink truncate" title={f.nombre}>
                               {f.nombre}
                             </p>
-                            <p className="text-xs text-gray-500 mt-0.5">
-                              {formatSize(f.tamano_kb)}
-                            </p>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              {ext && <Pildora icono={FileType} ancho="w-[60px]">{ext.toUpperCase()}</Pildora>}
+                              {f.tamano_kb ? <Pildora icono={HardDrive} ancho="w-[76px]">{formatSize(f.tamano_kb)}</Pildora> : null}
+                            </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <button
                             onClick={() => handleDownload(f)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-gray-900 text-white hover:bg-gray-800 transition-colors"
-                            style={{ borderRadius: 0 }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-btn border border-ink/80 px-3 text-xs font-semibold text-ink hover:bg-ink hover:text-white transition-colors"
                           >
-                            <Download size={12} />
+                            <Download size={13} />
                             Descargar
                           </button>
                           {isAdmin() && (
-                            <button
-                              onClick={() => setDeleteId(f.id)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-red-200 text-red-600 hover:bg-red-600 hover:text-white hover:border-red-600 transition-colors"
-                              style={{ borderRadius: 0 }}
-                              title="Eliminar"
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                            <ActionIcon icon="eliminar" enabled onClick={() => setDeleteId(f.id)} tooltipActivo="Eliminar formato" tooltipDeshabilitado="" />
                           )}
                         </div>
                       </div>
@@ -601,6 +578,8 @@ export default function FormatosPage() {
         isOpen={deleteId !== null}
         titulo="¿Eliminar formato?"
         mensaje="Se eliminará el formato del sistema. Esta acción no se puede deshacer."
+        tono="peligro"
+        confirmLabel="Eliminar formato"
         onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
       />
