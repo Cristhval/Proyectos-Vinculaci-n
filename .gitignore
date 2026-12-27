@@ -99,3 +99,8 @@ firmware/**/config.h
 
 # Archivos de asistentes de IA
 GEMINI.md
+
+# Pruebas E2E (Playwright): bases temporales, reportes y trazas
+frontend/e2e/.tmp/
+frontend/test-results/
+frontend/playwright-report/
