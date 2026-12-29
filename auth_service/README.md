@@ -40,7 +40,7 @@ Cuentas de demostración (contraseña por defecto `Vinculacion.2026`, cámbiala 
 `admin`, `coordinador`, `docente`, `estudiante`, con correos `<rol>@unl.edu.ec`.
 Si tu admin actual del sistema principal tiene otro correo, pon ese correo en `SEED_ADMIN_EMAIL` antes de sembrar: al primer login, la API principal lo enlaza con tu admin existente.
 
-Pruebas automáticas: `python manage.py test` (52 pruebas).
+Pruebas automáticas: `python manage.py test`.
 
 > **Importante:** con `DEBUG=True` y sin `JWT_PRIVATE_KEY`, el servicio genera claves temporales al arrancar. La API principal no podrá validar esos tokens: usa siempre `generar_claves` y comparte la clave pública.
 
