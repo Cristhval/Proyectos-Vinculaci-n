@@ -2,9 +2,8 @@
 
 ## Reportar Vulnerabilidades
 
-Si descubres una vulnerabilidad de seguridad, por favor reporatala
-a traves de un issue privado o contactando directamente al equipo
-de desarrollo.
+Si descubres una vulnerabilidad de seguridad, por favor reportala
+contactando directamente al equipo de desarrollo.
 
 **NO** crees issues publicos para vulnerabilidades de seguridad.
 
@@ -16,4 +15,4 @@ de desarrollo.
 
 ## Informacion de Contacto
 
-- GitHub Issues (privado): [@Cristhval](https://github.com/Cristhval)
+- Mantenedor del repositorio: [@Cristhval](https://github.com/Cristhval)
