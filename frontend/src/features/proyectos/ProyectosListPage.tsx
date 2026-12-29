@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
+import { SkeletonTabla } from '@/components/ui/Skeleton'
 import { useNavigate } from 'react-router-dom'
 import {
-  Plus, Search, X, FolderKanban, Filter, RotateCcw, ChevronLeft, ChevronRight,
-  ChevronDown, ClipboardList, CheckCircle2, Hourglass,
+  Plus, Search, X, FolderKanban, Filter, RotateCcw,
+  ChevronDown, ClipboardList, CheckCircle2, Hourglass, Mail, Calendar, CalendarCheck,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { proyectosApi } from '@/api/proyectos'
@@ -12,9 +13,14 @@ import ConfirmModal from '@/components/ui/ConfirmModal'
 import ActionIcon from '@/components/ui/ActionIcon'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Tooltip from '@/components/ui/Tooltip'
-import { TIPO_PROYECTO_LABELS, TIPO_PROYECTO_COLORS } from '@/lib/constants'
+import Pildora from '@/components/ui/Pildora'
+import BotonCopiar from '@/components/ui/BotonCopiar'
+import BotonActualizar from '@/components/ui/BotonActualizar'
+import Paginacion from '@/components/ui/Paginacion'
+import Tendencia, { compararPeriodos, fechasRecientes, type DatosTendencia } from '@/components/ui/Tendencia'
 import { formatDate } from '@/lib/formatters'
 import type { Proyecto } from '@/types/proyectos'
+import { Metrica as StatCard, claseResumen } from '@/components/panel/Metricas'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
@@ -66,14 +72,14 @@ export default function ProyectosListPage() {
 
   const [stats, setStats] = useState<Stats>({ total: 0, enEjecucion: 0, enRevision: 0, finalizados: 0, suspendidos: 0 })
   const [statsLoading, setStatsLoading] = useState(true)
+  const [tendencia, setTendencia] = useState<DatosTendencia | null>(null)
 
   const [colWidths, setColWidths] = useState<Record<string, number>>({
-    proyecto: 260,
-    tipo: 100,
-    estado: 110,
-    responsable: 160,
-    fechas: 100,
-    acciones: 80,
+    proyecto: 320,
+    estado: 120,
+    responsable: 240,
+    fechas: 150,
+    acciones: 112,
   })
   const [resizing, setResizing] = useState(false)
   const activeCol = useRef<string | null>(null)
@@ -161,6 +167,11 @@ export default function ProyectosListPage() {
         count({ estado: 'EN_SUSPENSION' }),
       ])
       setStats({ total, enEjecucion, enRevision, finalizados: finalizados + cerrados, suspendidos })
+      // Tendencia: proyectos creados en las últimas 4 semanas frente a las 4 anteriores.
+      const { todas } = await fechasRecientes((pagina) =>
+        proyectosApi.list({ page: String(pagina), page_size: '100', ordering: '-creado_en' }).then((r) => r.data),
+      )
+      setTendencia(compararPeriodos(todas))
     } catch {
       /* silencioso */
     } finally {
@@ -201,30 +212,35 @@ export default function ProyectosListPage() {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
 
   return (
     <div className="space-y-6">
       {/* ═══════════════ HEADER ═══════════════ */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <div className="flex items-center gap-2 mb-1">
           <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight leading-tight">
             {rol === 'ADMIN' || rol === 'COORDINADOR' ? 'Proyectos' : 'Mis proyectos'}
           </h1>
           {!statsLoading && (
-            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-bg-soft text-ink-muted border border-line">
+            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-naranja-suave text-naranja-hover">
               {stats.total} en total
             </span>
           )}
         </div>
         <p className="text-sm text-ink-muted max-w-xl">{subtitle}</p>
       </div>
+        <BotonActualizar
+          onActualizar={() => Promise.all([fetchProyectos(page, search, estado, tipo, pageSize), loadStats()])}
+          mensaje="Lista de proyectos actualizada"
+        />
+      </div>
 
       {/* ═══════════════ STATS ═══════════════ */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 border-t border-b border-slate-200 overflow-hidden [&>*:not(:first-child)]:border-l [&>*:not(:first-child)]:border-slate-200">
-        <StatCard label="Total proyectos" value={stats.total} icon={FolderKanban} accent="indigo" loading={statsLoading} />
+      <div className={claseResumen}>
+        <StatCard label="Total proyectos" value={stats.total} icon={FolderKanban} accent="indigo" loading={statsLoading} extra={tendencia && <Tendencia datos={tendencia} que="Proyectos creados" />} />
         <StatCard label="En ejecución" value={stats.enEjecucion} icon={ClipboardList} accent="blue" loading={statsLoading} />
         <StatCard label="En revisión" value={stats.enRevision} icon={Hourglass} accent="amber" loading={statsLoading} />
         <StatCard label="Finalizados" value={stats.finalizados} icon={CheckCircle2} accent="slate" loading={statsLoading} />
@@ -253,7 +269,7 @@ export default function ProyectosListPage() {
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Título o código..."
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                  className="w-full h-9 pl-9 pr-3 border border-line rounded-btn bg-white text-sm text-ink placeholder:text-ink-light focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-all"
+                  className="w-full h-9 pl-9 pr-3 border border-line rounded-btn bg-white text-sm text-ink placeholder:text-ink-light focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-all"
                 />
               </div>
             </div>
@@ -307,7 +323,7 @@ export default function ProyectosListPage() {
           {canCreate && (
             <button
               onClick={() => navigate(`${basePath}/nuevo`)}
-              className="inline-flex items-center justify-center gap-2 h-8 px-3 text-[13px] font-semibold rounded-btn bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 btn-glow transition-all"
+              className="inline-flex items-center justify-center gap-2 h-8 px-3 text-[13px] font-semibold rounded-btn bg-naranja text-white hover:bg-naranja-hover shadow-sm shadow-emerald-600/20 btn-glow transition-all"
             >
               <Plus size={14} strokeWidth={2.5} />
               <span className="hidden sm:inline">Nuevo proyecto</span>
@@ -317,26 +333,17 @@ export default function ProyectosListPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-[3px] border-line border-t-emerald-600 rounded-full animate-spin" />
-              <p className="text-xs text-ink-muted">Cargando proyectos...</p>
-            </div>
-          </div>
+          <SkeletonTabla filas={pageSize} columnas={5} altoFila={68} etiqueta="Cargando proyectos…" />
         ) : proyectos.length === 0 ? (
           <EmptyProyectos hasFilters={hasActiveFilters} onClear={handleClear} canCreate={canCreate} onCreate={() => navigate(`${basePath}/nuevo`)} />
         ) : (
           <div className="w-full overflow-x-auto">
-            <table className="w-full table-fixed text-sm min-w-[640px]">
+            <table className="w-full table-fixed text-sm min-w-[940px]">
               <thead>
-                <tr className="bg-bg-soft/60 border-b border-line">
+                <tr className="border-b border-line">
                   <Th resizable colWidth={colWidths.proyecto}>
                     <Resizer colKey="proyecto" />
                     Proyecto
-                  </Th>
-                  <Th resizable colWidth={colWidths.tipo}>
-                    <Resizer colKey="tipo" />
-                    Tipo
                   </Th>
                   <Th resizable colWidth={colWidths.estado}>
                     <Resizer colKey="estado" />
@@ -354,44 +361,56 @@ export default function ProyectosListPage() {
                 {proyectos.map((p) => (
                   <tr
                     key={p.id}
-                    className="group hover:bg-emerald-50/40 transition-colors duration-150"
+                    className="group hover:bg-bg-soft transition-colors duration-150"
                   >
                     <td className="px-4 py-3.5 align-middle">
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-medium bg-bg-soft text-ink-muted rounded-md border border-line w-fit">
-                          {p.codigo}
-                        </span>
+                      <div className="flex flex-col gap-1.5 min-w-0">
+                        <div className="flex items-center gap-1">
+                          <Pildora ancho="w-[80px]">{p.codigo}</Pildora>
+                          <BotonCopiar valor={p.codigo} etiqueta="código" />
+                        </div>
                         <Tooltip content={p.titulo} maxWidth={400}>
-                          <p className="text-[13.5px] font-semibold text-ink truncate">
+                          <p className="text-[13.5px] font-semibold leading-snug text-ink line-clamp-2">
                             {p.titulo}
                           </p>
                         </Tooltip>
                       </div>
                     </td>
                     <td className="px-4 py-3.5 align-middle">
-                      <span className={`text-xs font-semibold truncate block ${TIPO_PROYECTO_COLORS[p.tipo] || 'text-gray-700'}`}>
-                        {TIPO_PROYECTO_LABELS[p.tipo] || p.tipo}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle">
                       <StatusBadge estado={p.estado} />
                     </td>
                     <td className="px-4 py-3.5 align-middle">
-                      <p className="text-[13px] font-semibold text-ink truncate">
-                        {p.responsable_nombre || '—'}
-                      </p>
+                      {(() => {
+                        // "USR-5 - Nombre": solo se muestra el nombre.
+                        const completo = p.responsable_nombre || ''
+                        const [, ...resto] = completo.split(' - ')
+                        const nombre = resto.length ? resto.join(' - ') : completo
+                        return (
+                          <p className="truncate text-[13px] font-semibold text-ink" title={nombre}>{nombre || '—'}</p>
+                        )
+                      })()}
                       {p.responsable_email && (
-                        <p className="text-xs text-ink-muted truncate">{p.responsable_email}</p>
+                        <p className="mt-0.5 flex w-full min-w-0 items-center gap-1.5 text-xs text-ink-muted" title={p.responsable_email}>
+                          <Mail size={10} strokeWidth={2} className="shrink-0 text-naranja" />
+                          <span className="min-w-0 flex-1 truncate">{p.responsable_email}</span>
+                          <BotonCopiar valor={p.responsable_email} etiqueta="correo" />
+                        </p>
                       )}
                     </td>
                     <td className="px-4 py-3.5 align-middle">
-                      <div className="flex flex-col gap-0.5 text-xs leading-tight">
-                        <span className="font-medium text-ink tabular-nums truncate">{formatDate(p.fecha_inicio)}</span>
-                        <span className="font-medium text-ink tabular-nums truncate">{formatDate(p.fecha_fin_planificada)}</span>
-                      </div>
+                      {p.fecha_inicio || p.fecha_fin_planificada ? (
+                        <div className="grid grid-cols-[34px_auto] items-center gap-x-1.5 gap-y-1 text-[11px]">
+                          <span className="text-ink-light">Inicio</span>
+                          <Pildora icono={Calendar} ancho="w-[96px]" titulo="Fecha de inicio">{formatDate(p.fecha_inicio)}</Pildora>
+                          <span className="text-ink-light">Fin</span>
+                          <Pildora icono={CalendarCheck} ancho="w-[96px]" titulo="Fin planificado">{formatDate(p.fecha_fin_planificada)}</Pildora>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-ink-light">Sin fechas</span>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 align-middle">
-                      <div className="flex items-center justify-end gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-1.5">
                         <ActionIcon
                           icon="ver"
                           enabled={true}
@@ -422,47 +441,27 @@ export default function ProyectosListPage() {
           </div>
         )}
 
-        {/* ═══════════════ PAGINACIÓN ═══════════════ */}
-        {total > 0 && !loading && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-line bg-bg-soft/30">
-            <div className="flex items-center gap-2 text-sm text-ink-muted">
-              <span className="text-xs">Filas por página</span>
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}
-                className="h-9 px-3 pr-8 border border-line bg-white text-sm text-ink rounded-btn focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 appearance-none bg-no-repeat"
-                style={{ backgroundImage: "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5'%3e%3cpath d='M6 9l6 6 6-6'/%3e%3c/svg%3e\")", backgroundPosition: "right 0.625rem center" }}
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-              <span className="hidden sm:inline ml-2 text-xs">
-                {from}–{to} de <span className="font-semibold text-ink">{total}</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <PageButton onClick={() => setPage(1)} disabled={page === 1} iconOnly>«</PageButton>
-              <PageButton onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} iconOnly>
-                <ChevronLeft size={14} />
-              </PageButton>
-              <span className="px-3 h-9 inline-flex items-center text-sm font-medium text-ink bg-white border border-line rounded-btn">
-                {page} <span className="text-ink-muted">/ {totalPages}</span>
-              </span>
-              <PageButton onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} iconOnly>
-                <ChevronRight size={14} />
-              </PageButton>
-              <PageButton onClick={() => setPage(totalPages)} disabled={page === totalPages} iconOnly>»</PageButton>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* ═══════════════ PAGINACIÓN ═══════════════ */}
+      {total > 0 && !loading && (
+        <Paginacion
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          opciones={PAGE_SIZE_OPTIONS}
+          onPage={setPage}
+          onPageSize={(n) => { setPageSize(n); setPage(1) }}
+        />
+      )}
 
       {/* MODAL: Eliminar proyecto */}
       <ConfirmModal
         isOpen={deleteId !== null}
         titulo="¿Eliminar este proyecto?"
         mensaje="Se eliminarán también todas las actividades, objetivos, indicadores y demás información asociada a este proyecto. Esta acción no se puede deshacer."
+        tono="peligro"
+        confirmLabel="Eliminar proyecto"
         onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
       />
@@ -487,7 +486,7 @@ function Th({
 }) {
   return (
     <th
-      className={`px-4 py-2.5 text-left text-[11px] font-semibold text-ink-muted uppercase tracking-wider align-middle relative group ${resizable ? '' : 'whitespace-nowrap'} ${className}`}
+      className={`px-4 py-2.5 text-left text-[11px] font-semibold text-ink uppercase tracking-wider align-middle relative group ${resizable ? '' : 'whitespace-nowrap'} ${className}`}
       style={colWidth ? { width: colWidth } : undefined}
     >
       {children}
@@ -495,78 +494,6 @@ function Th({
   )
 }
 
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  accent,
-  loading,
-}: {
-  label: string
-  value: number
-  icon: typeof FolderKanban
-  accent: 'indigo' | 'blue' | 'amber' | 'slate'
-  loading?: boolean
-}) {
-  const ACCENTS = {
-    indigo: { bg: 'bg-indigo-50',  text: 'text-indigo-600',  hex: '#4F46E5' },
-    blue:   { bg: 'bg-blue-50',    text: 'text-blue-600',    hex: '#2563EB' },
-    amber:  { bg: 'bg-amber-50',   text: 'text-amber-600',   hex: '#D97706' },
-    slate:  { bg: 'bg-slate-50',   text: 'text-slate-600',   hex: '#475569' },
-  } as const
-  const a = ACCENTS[accent]
-  return (
-    <div className="group relative overflow-hidden py-5 px-6 transition-colors duration-300 hover:bg-slate-50">
-      <div className="flex items-center justify-between mb-4">
-        <div className={`flex items-center justify-center w-10 h-10 rounded-xl ${a.bg} ${a.text} transition-transform duration-300 group-hover:scale-110`}>
-          <Icon size={18} strokeWidth={2.25} />
-        </div>
-      </div>
-      {loading ? (
-        <div className="h-10 w-16 bg-bg-soft rounded animate-pulse" />
-      ) : (
-        <div className="text-4xl font-bold tracking-tight text-slate-900 transition-transform duration-300 group-hover:-translate-y-0.5">
-          {value.toLocaleString('es-EC')}
-        </div>
-      )}
-      <div className="mt-3 flex items-center gap-2">
-        <div 
-          className="h-px w-4 transition-all duration-300 group-hover:w-8"
-          style={{ backgroundColor: a.hex, opacity: 0.6 }}
-        />
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-          {label}
-        </span>
-      </div>
-      <div 
-        className="absolute bottom-0 left-0 right-0 h-0.5 scale-x-0 transition-transform duration-300 group-hover:scale-x-100 origin-left"
-        style={{ backgroundColor: a.hex }}
-      />
-    </div>
-  )
-}
-
-function PageButton({
-  children,
-  onClick,
-  disabled,
-  iconOnly,
-}: {
-  children: React.ReactNode
-  onClick: () => void
-  disabled?: boolean
-  iconOnly?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center ${iconOnly ? 'w-9 h-9' : 'h-9 px-3'} text-sm font-medium rounded-btn border border-line bg-white text-ink hover:bg-bg-soft disabled:opacity-40 disabled:cursor-not-allowed transition-colors`}
-    >
-      {children}
-    </button>
-  )
-}
 
 function SelectInput({
   value,
@@ -584,7 +511,7 @@ function SelectInput({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full h-9 appearance-none pl-3 pr-9 border border-line rounded-btn bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-all cursor-pointer"
+        className="w-full h-9 appearance-none pl-3 pr-9 border border-line rounded-btn bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-all cursor-pointer"
       >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((o) => (
@@ -632,7 +559,7 @@ function EmptyProyectos({
         ) : canCreate ? (
           <button
             onClick={onCreate}
-            className="inline-flex items-center gap-2 h-9 px-4 text-sm font-semibold rounded-btn bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+            className="inline-flex items-center gap-2 h-9 px-4 text-sm font-semibold rounded-btn bg-naranja text-white hover:bg-naranja-hover transition-colors"
           >
             <Plus size={14} strokeWidth={2.5} />
             Nuevo proyecto

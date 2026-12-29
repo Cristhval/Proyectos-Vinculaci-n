@@ -1,9 +1,10 @@
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
-import Stats from './components/Stats'
+import Modulos from './components/Modulos'
 import Pillars from './components/Pillars'
-import Convenios from './components/Convenios'
-import Institucional from './components/Institucional'
+import Roles from './components/Roles'
+import Monitoreo from './components/Monitoreo'
+import Preguntas from './components/Preguntas'
 import Footer from './components/Footer'
 
 export default function LandingPage() {
@@ -12,10 +13,11 @@ export default function LandingPage() {
       <Navbar />
       <main>
         <Hero />
-        <Stats />
+        <Roles />
+        <Modulos />
         <Pillars />
-        <Convenios />
-        <Institucional />
+        <Monitoreo />
+        <Preguntas />
       </main>
       <Footer />
     </div>

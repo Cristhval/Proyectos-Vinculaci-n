@@ -6,7 +6,11 @@ import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Check } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { authApi, mensajeDeError } from '@/api/auth'
 import { esCedulaValida } from '@/utils/cedula'
+import { atributosInputCorreo, normalizarCorreo, sugerenciaCorreo } from '@/utils/correo'
+import AvisoCorreoTildes from './components/AvisoCorreoTildes'
 import { despertarServicios } from '@/lib/despertar'
+import OperationStatusModal from '@/components/ui/OperationStatusModal'
+import { useOperacion } from '@/hooks/useOperacion'
 
 const SOLO_LETRAS = /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s]+$/
 const EMAIL_REGEX = /^(?!\.)(?!.*\.\.)[A-Za-z0-9._-]+[A-Za-z0-9_-]@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/
@@ -79,20 +83,14 @@ export default function RegisterPage() {
   const [codigo, setCodigo] = useState('')
   const [solicitudEnviada, setSolicitudEnviada] = useState(false)
   const [segundosReenvio, setSegundosReenvio] = useState(0)
-  const [servidorDespertando, setServidorDespertando] = useState(false)
 
   useEffect(() => {
     despertarServicios()
   }, [])
 
-  useEffect(() => {
-    if (!loading) {
-      setServidorDespertando(false)
-      return
-    }
-    const timer = window.setTimeout(() => setServidorDespertando(true), 5000)
-    return () => window.clearTimeout(timer)
-  }, [loading])
+  // Registro: estado real en OperationStatusModal; `enviando` deshabilita el botón (sin envíos duplicados).
+  const operacion = useOperacion()
+  const enviando = operacion.ocupado
   const [camposComprobando, setCamposComprobando] = useState<Set<string>>(new Set())
   const [camposNoDisponibles, setCamposNoDisponibles] = useState<Set<string>>(new Set())
   const ultimaDisponibilidad = useRef<Record<string, { valor: string; disponible: boolean; mensaje: string }>>({})
@@ -191,12 +189,23 @@ export default function RegisterPage() {
     }
   }
 
+  // Sin espacios y en minúsculas antes de validar; con tildes o ñ se sugiere la versión sin ellas.
+  const emailNormalizado = normalizarCorreo(form.email)
+  const sugerenciaEmail = sugerenciaCorreo(emailNormalizado)
+
   const comprobarEmail = () => {
-    const email = form.email.trim()
-    if (!EMAIL_REGEX.test(email) || !email.toLowerCase().endsWith('@unl.edu.ec')) {
+    const email = emailNormalizado
+    if (sugerenciaEmail || !EMAIL_REGEX.test(email) || !email.endsWith('@unl.edu.ec')) {
       return
     }
     void comprobarDisponibilidad('email', email)
+  }
+
+  const usarCorreoSugerido = (correo: string) => {
+    update('email', correo)
+    if (EMAIL_REGEX.test(correo) && correo.endsWith('@unl.edu.ec')) {
+      void comprobarDisponibilidad('email', correo)
+    }
   }
 
   const comprobarCedula = () => {
@@ -223,10 +232,13 @@ export default function RegisterPage() {
       invalid.add('last_name')
       errors.last_name = 'El apellido solo puede contener letras'
     }
-    if (!form.email.trim() || !EMAIL_REGEX.test(form.email)) {
+    if (sugerenciaEmail) {
+      invalid.add('email')
+      errors.email = `El correo no debe llevar tildes ni ñ. ¿Quisiste decir ${sugerenciaEmail}?`
+    } else if (!emailNormalizado || !EMAIL_REGEX.test(emailNormalizado)) {
       invalid.add('email')
       errors.email = 'Ingresa un correo válido (ejemplo: usuario@dominio.com)'
-    } else if (!form.email.trim().toLowerCase().endsWith('@unl.edu.ec')) {
+    } else if (!emailNormalizado.endsWith('@unl.edu.ec')) {
       invalid.add('email')
       errors.email = 'Usa tu correo institucional @unl.edu.ec'
     }
@@ -277,58 +289,72 @@ export default function RegisterPage() {
       return
     }
 
-    setLoading(true)
-    try {
-      await authApi.registro({
-        password: form.password,
-        first_name: form.first_name,
-        last_name: form.last_name,
-        email: form.email,
-        documento_identidad: form.documento_identidad.trim(),
-        rol_solicitado: form.rol_solicitado,
-        motivo: form.motivo.trim(),
-        captcha_token: captcha,
-      })
-      setEmailPendiente(form.email.trim().toLowerCase())
-      toast.success('Solicitud creada. Revisa tu correo para obtener el código.')
-    } catch (err: any) {
-      captchaRef.current?.reset()
-      setCaptcha(null)
-      const data = err?.response?.data
-      const fieldErrors: string[] = []
-      // auth-service: { message, data: { errores: { campo: [mensajes] } } }; DRF: { data: { campo: [...] } }
-      const errores = data?.data?.errores ?? data?.data
-
-      if (errores && typeof errores === 'object') {
-        for (const [field, msgs] of Object.entries(errores)) {
-          if (field === 'detail' || field === 'message') continue
-          if (Array.isArray(msgs) && msgs.length > 0) {
-            if (field === 'email' || field === 'documento_identidad') {
-              setFieldError(field, msgs[0])
-              setCamposNoDisponibles((prev) => new Set(prev).add(field))
-            }
-            const label = field === 'documento_identidad' ? 'Cédula'
-              : field === 'username' ? 'Usuario'
-              : field === 'password' ? 'Contraseña'
-              : field === 'email' ? 'Correo'
-              : field
-            fieldErrors.push(`${label}: ${msgs[0]}`)
-          }
-        }
-      }
-
-      const detail = data?.detail || data?.message
-
-      if (fieldErrors.length > 0) {
-        toast.error(fieldErrors.join(' | '), { duration: 6000 })
-      } else if (detail && typeof detail === 'string') {
-        toast.error(`Error al crear la cuenta: ${detail}`, { duration: 6000 })
-      } else {
-        toast.error('Error al crear la cuenta. Verifica los datos e intenta de nuevo', { duration: 6000 })
-      }
-    } finally {
-      setLoading(false)
+    const datos = {
+      password: form.password,
+      first_name: form.first_name,
+      last_name: form.last_name,
+      email: emailNormalizado,
+      documento_identidad: form.documento_identidad.trim(),
+      rol_solicitado: form.rol_solicitado,
+      motivo: form.motivo.trim(),
+      captcha_token: captcha,
     }
+    // Errores de campo: se marcan en el formulario y se resumen en el modal de error.
+    let erroresDeCampo: string[] = []
+    void operacion.ejecutar(
+      async () => {
+        try {
+          await authApi.registro(datos)
+        } catch (err: any) {
+          captchaRef.current?.reset()
+          setCaptcha(null)
+          const data = err?.response?.data
+          const fieldErrors: string[] = []
+          // auth-service: { message, data: { errores: { campo: [mensajes] } } }; DRF: { data: { campo: [...] } }
+          const errores = data?.data?.errores ?? data?.data
+
+          if (errores && typeof errores === 'object') {
+            for (const [field, msgs] of Object.entries(errores)) {
+              if (field === 'detail' || field === 'message') continue
+              if (Array.isArray(msgs) && msgs.length > 0) {
+                if (field === 'email' || field === 'documento_identidad') {
+                  setFieldError(field, msgs[0])
+                  setCamposNoDisponibles((prev) => new Set(prev).add(field))
+                }
+                const label = field === 'documento_identidad' ? 'Cédula'
+                  : field === 'username' ? 'Usuario'
+                  : field === 'password' ? 'Contraseña'
+                  : field === 'email' ? 'Correo'
+                  : field
+                fieldErrors.push(`${label}: ${msgs[0]}`)
+              }
+            }
+          }
+          erroresDeCampo = fieldErrors
+          throw err
+        }
+      },
+      {
+        procesando: {
+          titulo: 'Enviando solicitud de acceso…',
+          descripcion: 'Si el servidor estaba inactivo puede tardar un poco más en responder.',
+        },
+        exito: {
+          titulo: 'Solicitud creada correctamente',
+          descripcion: `Te enviamos un código de 6 dígitos a ${emailNormalizado}. Puede tardar hasta 5 minutos.`,
+        },
+        alAceptar: () => setEmailPendiente(emailNormalizado),
+        traducirError: () => (erroresDeCampo.length > 0 ? `${erroresDeCampo.join('. ')}.` : null),
+        // El token de reCAPTCHA solo vale una vez: hay que volver a marcar la casilla.
+        reintento: false,
+        alCerrarError: () => {
+          // También tras un timeout, en que la petición no alcanzó a reiniciar el reCAPTCHA.
+          captchaRef.current?.reset()
+          setCaptcha(null)
+          toast('Marca de nuevo «No soy un robot» y vuelve a enviar la solicitud.', { icon: 'ℹ️' })
+        },
+      },
+    )
   }
 
   const strength = getPasswordStrength(form.password)
@@ -336,8 +362,8 @@ export default function RegisterPage() {
   const inputClass = (field: keyof FormState) =>
     `w-full px-4 py-2.5 text-sm bg-white rounded-btn text-ink placeholder:text-ink-light focus:outline-none transition-all duration-200 ${
       invalidFields.has(field)
-        ? 'border-2 border-red-600 focus:border-red-600 focus:ring-2 focus:ring-red-600/10'
-        : 'border border-line focus:border-accent focus:ring-2 focus:ring-accent/10'
+        ? 'border border-status-error focus:border-status-error focus:ring-2 focus:ring-status-error/15'
+        : 'border border-line focus:border-ink focus:ring-2 focus:ring-ink/10'
     }`
 
   const verificarEmail = async (e: React.FormEvent) => {
@@ -402,7 +428,7 @@ export default function RegisterPage() {
             maxLength={6}
             value={codigo}
             onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
-            className="mt-2 w-full rounded-btn border border-line px-4 py-3 text-center text-lg tracking-[0.4em] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/10"
+            className="mt-2 w-full rounded-btn border border-line px-4 py-3 text-center text-lg tracking-[0.4em] text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
             placeholder="000000"
           />
           <button type="submit" disabled={loading || codigo.length !== 6} className="mt-5 w-full rounded-btn bg-ink px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40">
@@ -434,13 +460,13 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen w-full bg-bg-soft lg:flex">
-      <aside className="sticky top-0 hidden h-screen min-h-0 w-[42%] max-w-[500px] shrink-0 flex-col justify-start bg-slate-900 px-10 pt-28 text-white lg:flex xl:px-16 xl:pt-32">
+      <aside className="sticky top-0 hidden h-screen min-h-0 w-[42%] max-w-[500px] shrink-0 flex-col justify-start bg-ink px-10 pt-28 text-white lg:flex xl:px-16 xl:pt-32">
         <div className="max-w-sm">
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
             Sistema de gestión
           </p>
-          <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight xl:text-5xl">
-            Proyectos de<br />vinculación y<br />convenios, en un<br />solo lugar.
+          <h1 className="mt-5 max-w-[11ch] [text-wrap:balance] text-4xl font-bold leading-[1.08] tracking-tight xl:text-5xl">
+            Proyectos de vinculación y convenios en un solo lugar.
           </h1>
           <p className="mt-5 text-sm leading-relaxed text-slate-300">
             Crea tu cuenta institucional para postular, dar seguimiento y documentar tus proyectos.
@@ -454,7 +480,7 @@ export default function RegisterPage() {
             ].map(([number, title, description], index) => (
               <div key={number} className="flex items-start gap-3">
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-medium ${
-                    index === 0 ? 'border-blue-400 bg-blue-400 text-white' : 'border-slate-400 text-slate-200'
+                    index === 0 ? 'border-naranja bg-naranja text-white' : 'border-slate-500 text-slate-300'
                 }`}>
                   {number}
                 </span>
@@ -485,7 +511,7 @@ export default function RegisterPage() {
 
           <form onSubmit={handleSubmit} className="rounded-card border border-line bg-white p-6 shadow-card sm:p-8" noValidate>
             <div className="mb-5 flex items-start gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-xs font-bold text-blue-600">1</span>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-naranja-suave text-xs font-bold text-naranja-hover">1</span>
               <div>
                 <h2 className="text-sm font-bold text-ink">Datos personales</h2>
                 <p className="text-xs text-ink-muted">Tal como aparecen en tu documento.</p>
@@ -533,7 +559,7 @@ export default function RegisterPage() {
 
               <div className="my-7 border-t border-line" />
               <div className="mb-5 flex items-start gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-xs font-bold text-blue-600">2</span>
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-naranja-suave text-xs font-bold text-naranja-hover">2</span>
                 <div>
                   <h2 className="text-sm font-bold text-ink">Cuenta institucional</h2>
                   <p className="text-xs text-ink-muted">Usarás estos datos para identificarte en la plataforma.</p>
@@ -550,6 +576,7 @@ export default function RegisterPage() {
                       id="email"
                       type="email"
                       autoComplete="email"
+                      {...atributosInputCorreo}
                       value={form.email}
                       onChange={(e) => update('email', e.target.value)}
                       onBlur={comprobarEmail}
@@ -559,7 +586,9 @@ export default function RegisterPage() {
                     {camposComprobando.has('email') && (
                       <p className="text-xs text-ink-muted mt-1">Comprobando…</p>
                     )}
-                    {inlineErrors.email && (
+                    {sugerenciaEmail ? (
+                      <AvisoCorreoTildes sugerencia={sugerenciaEmail} onUsar={usarCorreoSugerido} />
+                    ) : inlineErrors.email && (
                       <p className="text-xs text-red-600 mt-1 animate-fade-in">{inlineErrors.email}</p>
                     )}
                   </div>
@@ -624,7 +653,7 @@ export default function RegisterPage() {
 
                 <div className="my-7 border-t border-line" />
                 <div className="mb-5 flex items-start gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-xs font-bold text-blue-600">3</span>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-naranja-suave text-xs font-bold text-naranja-hover">3</span>
                   <div>
                     <h2 className="text-sm font-bold text-ink">Seguridad</h2>
                     <p className="text-xs text-ink-muted">Protege tu cuenta con una contraseña segura.</p>
@@ -736,15 +765,11 @@ export default function RegisterPage() {
 
                 <button
                   type="submit"
-                  disabled={loading || !captcha || camposComprobando.size > 0 || camposNoDisponibles.size > 0 || (form.password.length > 0 && !isPasswordValid(form.password))}
+                  disabled={enviando || !captcha || camposComprobando.size > 0 || camposNoDisponibles.size > 0 || (form.password.length > 0 && !isPasswordValid(form.password))}
                   className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 mt-2 text-sm font-medium bg-ink text-white rounded-btn neu-btn-dark disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  {loading
-                    ? servidorDespertando
-                      ? 'Despertando el servidor, puede tardar hasta 1 minuto…'
-                      : 'Enviando solicitud...'
-                    : 'Solicitar acceso'}
-                  {!loading && (
+                  {enviando ? 'Enviando solicitud…' : 'Solicitar acceso'}
+                  {!enviando && (
                     <ArrowUpRight size={14} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   )}
                 </button>
@@ -760,6 +785,7 @@ export default function RegisterPage() {
           </div>
         </div>
       </section>
+      <OperationStatusModal operacion={operacion} />
     </div>
   )
 }

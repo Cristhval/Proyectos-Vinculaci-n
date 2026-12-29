@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SkeletonReporte } from '@/components/ui/Skeleton'
 import { Link } from 'react-router-dom'
-import html2canvas from 'html2canvas'
 import {
   FolderKanban,
   TrendingUp,
@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { DonutApex, BarHorizontalApex, SparklineApex, PALETTE } from '@/components/charts/ApexCharts'
 import { reportesApi } from '@/api/reportes'
-import { Spinner, StatusBadge } from '@/components/ui'
+import { StatusBadge } from '@/components/ui'
 import { showError } from '@/components/ui/Toast'
 import { useAuthStore } from '@/store/authStore'
 import {
@@ -27,7 +27,6 @@ import {
   ESTADO_ACTIVIDAD_LABELS,
   TIPO_PROYECTO_LABELS,
 } from '@/lib/constants'
-import { exportarReporteDocentePDF } from '@/lib/exportarReporteDocente'
 import type { ReporteDocentePayload } from '@/types/reporteDocente'
 
 /* ─────────────────────────────────────────────────────────
@@ -252,6 +251,11 @@ export default function DocenteReportesPage() {
     setExportando(true)
     try {
       const captures: Record<string, string> = {}
+      // jsPDF y html2canvas (~600 KB) se descargan solo al exportar.
+      const [{ default: html2canvas }, { exportarReporteDocentePDF }] = await Promise.all([
+        import('html2canvas'),
+        import('@/lib/exportarReporteDocente'),
+      ])
       await Promise.all(
         Object.entries(chartRefs).map(async ([key, ref]) => {
           if (ref.current) {
@@ -330,12 +334,7 @@ export default function DocenteReportesPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-[60vh]">
-        <div className="flex flex-col items-center gap-3">
-          <Spinner size="lg" />
-          <p className="text-[12px] text-slate-500">Cargando tu portafolio docente…</p>
-        </div>
-      </div>
+      <SkeletonReporte etiqueta="Cargando tu portafolio docente…" />
     )
   }
 
@@ -370,14 +369,14 @@ export default function DocenteReportesPage() {
           <button
             onClick={fetchData}
             title="Actualizar"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-none border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-btn border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
           >
             <RefreshCw size={16} />
           </button>
           <button
             onClick={handleExportarPDF}
             disabled={exportando || sinProyectos}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-none bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-btn bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Download size={16} />
             {exportando ? 'Generando…' : 'Descargar PDF'}

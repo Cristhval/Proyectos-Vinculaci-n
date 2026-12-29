@@ -1,11 +1,61 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { FolderKanban, Handshake, Users, UserPlus } from 'lucide-react'
+import { format, startOfMonth, subMonths } from 'date-fns'
+import { es } from 'date-fns/locale'
 import { useAuthStore } from '@/store/authStore'
-import { ROL_LABELS } from '@/lib/constants'
-import { FolderKanban, Handshake, Users, AlertTriangle } from 'lucide-react'
+import { ROL_LABELS, ESTADO_PROYECTO_LABELS } from '@/lib/constants'
+import { TONO_ESTADO_PROYECTO, estiloDe } from '@/lib/estados'
+import { Bienvenida, PanelIndicadores, type Indicador } from '@/components/panel/Indicadores'
+import { Vacio } from '@/components/panel/Bloques'
+import BotonActualizar from '@/components/ui/BotonActualizar'
 import { proyectosApi } from '@/api/proyectos'
 import { conveniosApi } from '@/api/convenios'
 import { usuariosApi } from '@/api/usuarios'
+import { solicitudesApi } from '@/api/solicitudes'
+import { auditoriaApi } from '@/api/auditoria'
+import { alertasApi } from '@/api/seguimiento'
 import { reportesApi } from '@/api/reportes'
+import type { Auditoria } from '@/types/auditoria'
+import type { Alerta } from '@/types/seguimiento'
+import { COLOR, DonaEstados, GraficoArea, GraficoColumnas, Segmentos, TarjetaPanel } from './components/PanelGraficos'
+import { ListaActividadPanel, ListaAlertasPanel } from './components/ListasPanel'
+
+/** Color de cada estado de proyecto en la dona: el mismo punto de la paleta única de estados. */
+const colorEstado = (estado: string) => estiloDe(TONO_ESTADO_PROYECTO, estado).hex
+
+const ROLES = ['ADMIN', 'COORDINADOR', 'DOCENTE', 'ESTUDIANTE'] as const
+const COLOR_ROL = [COLOR.marino, COLOR.marino2, COLOR.marinoSuave, COLOR.naranja]
+
+type PaginaFechas = { results: { creado_en?: string | null }[]; next?: string | null }
+
+/** Fechas de registro de los últimos 12 meses (páginas de 100, de la más reciente a la más antigua). */
+async function fechasUltimoAnio(pedir: (pagina: number) => Promise<PaginaFechas>) {
+  const limite = startOfMonth(subMonths(new Date(), 11)).getTime()
+  const fechas: string[] = []
+  for (let pagina = 1; pagina <= 10; pagina++) {
+    const { results, next } = await pedir(pagina)
+    let fuera = false
+    for (const r of results) {
+      if (!r.creado_en) continue
+      if (new Date(r.creado_en).getTime() < limite) { fuera = true; break }
+      fechas.push(r.creado_en)
+    }
+    if (fuera || !next) break
+  }
+  return fechas
+}
+
+/** Cuenta cuántas fechas caen en cada uno de los últimos `meses` meses. */
+function porMes(fechas: string[], meses: number) {
+  const inicio = startOfMonth(subMonths(new Date(), meses - 1))
+  const cubetas = Array.from({ length: meses }, () => 0)
+  for (const f of fechas) {
+    const d = new Date(f)
+    const i = (d.getFullYear() - inicio.getFullYear()) * 12 + d.getMonth() - inicio.getMonth()
+    if (i >= 0 && i < meses) cubetas[i] = (cubetas[i] ?? 0) + 1
+  }
+  return cubetas
+}
 
 export default function AdminDashboard() {
   const user = useAuthStore((state) => state.user)
@@ -14,82 +64,137 @@ export default function AdminDashboard() {
   const [totalProyectos, setTotalProyectos] = useState<number | null>(null)
   const [totalConvenios, setTotalConvenios] = useState<number | null>(null)
   const [totalUsuarios, setTotalUsuarios] = useState<number | null>(null)
-  const [alertasPendientes, setAlertasPendientes] = useState<number | null>(null)
+  const [solicitudes, setSolicitudes] = useState<number | null>(null)
+  const [actividad, setActividad] = useState<Auditoria[] | null>(null)
+  const [alertas, setAlertas] = useState<Alerta[] | null>(null)
+  const [estados, setEstados] = useState<{ estado: string; total: number }[] | null>(null)
+  const [roles, setRoles] = useState<number[] | null>(null)
+  const [registros, setRegistros] = useState<{ proyectos: string[]; usuarios: string[] } | null>(null)
+  const [meses, setMeses] = useState<6 | 12>(6)
 
-  useEffect(() => {
-    Promise.allSettled([
-      proyectosApi.list({ page_size: '1' }).then(r => setTotalProyectos(r.data.count)),
-      conveniosApi.list({ page_size: '1' }).then(r => setTotalConvenios(r.data.count)),
-      usuariosApi.list({ page_size: '1' }).then(r => setTotalUsuarios(r.data.count)),
-      reportesApi.dashboard().then(r => setAlertasPendientes(r.data.data.resumen.alertas_pendientes)),
+  const cargar = useCallback(async () => {
+    await Promise.allSettled([
+      proyectosApi.list({ page_size: '1' }).then((r) => setTotalProyectos(r.data.count)),
+      conveniosApi.list({ page_size: '1' }).then((r) => setTotalConvenios(r.data.count)),
+      usuariosApi.list({ page_size: '1' }).then((r) => setTotalUsuarios(r.data.count)),
+      solicitudesApi.contador().then((r) => setSolicitudes(r.data.data.pendientes)),
+      auditoriaApi.list({ page_size: '5', ordering: '-creado_en' })
+        .then((r) => setActividad(r.data.results))
+        .catch(() => setActividad([])),
+      alertasApi.list({ estado: 'PENDIENTE', page_size: '5', ordering: '-creado_en' })
+        .then((r) => setAlertas(r.data.results))
+        .catch(() => setAlertas([])),
+      reportesApi.dashboard()
+        .then((r) => setEstados(r.data.data.proyectos_por_estado))
+        .catch(() => setEstados([])),
+      Promise.all(ROLES.map((rol) => usuariosApi.list({ rol, page_size: '1' }).then((r) => r.data.count)))
+        .then(setRoles)
+        .catch(() => setRoles([])),
+      Promise.all([
+        fechasUltimoAnio((p) => proyectosApi.list({ page: String(p), page_size: '100', ordering: '-creado_en' }).then((r) => r.data)),
+        fechasUltimoAnio((p) => usuariosApi.list({ page: String(p), page_size: '100', ordering: '-creado_en' }).then((r) => r.data)),
+      ])
+        .then(([proyectos, usuarios]) => setRegistros({ proyectos, usuarios }))
+        .catch(() => setRegistros({ proyectos: [], usuarios: [] })),
     ])
   }, [])
 
-  const STATS = [
-    { label: 'Total de proyectos', value: totalProyectos, icon: FolderKanban, accent: '#059669', bg: 'bg-emerald-50 text-emerald-600' },
-    { label: 'Total de convenios', value: totalConvenios, icon: Handshake, accent: '#4F46E5', bg: 'bg-indigo-50 text-indigo-600' },
-    { label: 'Usuarios registrados', value: totalUsuarios, icon: Users, accent: '#D97706', bg: 'bg-amber-50 text-amber-600' },
-    { label: 'Alertas pendientes', value: alertasPendientes, icon: AlertTriangle, accent: '#E11D48', bg: 'bg-rose-50 text-rose-600' },
+  useEffect(() => { cargar() }, [cargar])
+
+  const indicadores: Indicador[] = [
+    { etiqueta: 'Proyectos', valor: totalProyectos, icono: FolderKanban, ruta: '/admin/proyectos' },
+    { etiqueta: 'Convenios', valor: totalConvenios, icono: Handshake, ruta: '/admin/convenios' },
+    { etiqueta: 'Usuarios registrados', valor: totalUsuarios, icono: Users, ruta: '/admin/usuarios' },
+    { etiqueta: 'Solicitudes de acceso', valor: solicitudes, icono: UserPlus, ruta: '/admin/usuarios', atencion: true },
   ]
 
-  const formatValue = (v: number | null): string => (v != null ? String(v) : '—')
+  const categoriasMes = useMemo(
+    () => Array.from({ length: meses }, (_, i) => {
+      const m = format(subMonths(new Date(), meses - 1 - i), 'MMM', { locale: es }).replace('.', '')
+      return m.charAt(0).toUpperCase() + m.slice(1)
+    }),
+    [meses],
+  )
+
+  const datosEstados = (estados ?? []).map((e) => ({
+    nombre: ESTADO_PROYECTO_LABELS[e.estado] || e.estado,
+    valor: e.total,
+    color: colorEstado(e.estado),
+  }))
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight">
-          Panel de Administración
-        </h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Vista general del sistema de vinculación.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <Bienvenida
+        titulo="Panel de administración"
+        nombre={nombre}
+        rol={ROL_LABELS[user?.rol || 'ADMIN']}
+        mensaje="Resumen general del sistema de vinculación."
+      />
 
-      <div className="p-6 bg-white rounded-card shadow-card">
-        <div className="flex items-center gap-3 mb-1">
-          <h2 className="text-lg font-semibold text-ink">
-            Bienvenido/a, {nombre}
-          </h2>
-          <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-full">
-            {ROL_LABELS[user?.rol || 'ADMIN']}
-          </span>
-        </div>
-        <p className="text-sm text-ink-muted">
-          Tienes acceso completo a todos los módulos del sistema.
-        </p>
-      </div>
+      <PanelIndicadores items={indicadores} />
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-0 border-t border-b border-slate-200 overflow-hidden">
-        {STATS.map((stat, index) => (
-          <div
-            key={stat.label}
-            className={`group relative overflow-hidden py-5 px-6 transition-colors duration-300 hover:bg-slate-50 ${
-              index !== 0 ? 'border-l border-slate-200' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div className={`flex items-center justify-center w-10 h-10 rounded-xl ${stat.bg} transition-transform duration-300 group-hover:scale-110`}>
-                <stat.icon size={18} />
-              </div>
-            </div>
-            <div className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900 transition-transform duration-300 group-hover:-translate-y-0.5">
-              {formatValue(stat.value)}
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <div 
-                className="h-px w-4 transition-all duration-300 group-hover:w-8"
-                style={{ backgroundColor: stat.accent, opacity: 0.6 }}
+      {/* Fila 1: tendencia de registros + usuarios por rol */}
+      <div className="grid gap-6 lg:grid-cols-5">
+        <TarjetaPanel
+          className="lg:col-span-3"
+          titulo="Registros en el sistema"
+          subtitulo="Proyectos y usuarios nuevos por mes"
+          accion={
+            <div className="flex shrink-0 items-center gap-2">
+              <Segmentos
+                opciones={[{ valor: 6 as const, texto: '6 meses' }, { valor: 12 as const, texto: '12 meses' }]}
+                valor={meses}
+                onCambio={setMeses}
               />
-              <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                {stat.label}
-              </span>
+              <BotonActualizar onActualizar={cargar} mensaje="Panel actualizado" />
             </div>
-            <div 
-              className="absolute bottom-0 left-0 right-0 h-0.5 scale-x-0 transition-transform duration-300 group-hover:scale-x-100 origin-left"
-              style={{ backgroundColor: stat.accent }}
-            />
-          </div>
-        ))}
+          }
+        >
+          {registros ? (
+            <div className="px-2 pb-2">
+              <GraficoArea
+                categorias={categoriasMes}
+                series={[
+                  { name: 'Proyectos', data: porMes(registros.proyectos, meses), color: COLOR.marino2 },
+                  { name: 'Usuarios', data: porMes(registros.usuarios, meses), color: COLOR.naranja },
+                ]}
+              />
+            </div>
+          ) : (
+            <Vacio cargando texto="" />
+          )}
+        </TarjetaPanel>
+
+        <TarjetaPanel className="lg:col-span-2" titulo="Usuarios por rol" subtitulo="Cuentas registradas en cada rol" enlace="/admin/usuarios" textoEnlace="Ver usuarios">
+          {roles && roles.length ? (
+            <div className="px-2 pb-2">
+              <GraficoColumnas categorias={ROLES.map((r) => ROL_LABELS[r] ?? r)} valores={roles} colores={COLOR_ROL} />
+            </div>
+          ) : (
+            <Vacio cargando={roles === null} texto="Sin datos de usuarios." />
+          )}
+        </TarjetaPanel>
+      </div>
+
+      {/* Fila 2: alertas, estados de proyectos y actividad */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <TarjetaPanel titulo="Alertas pendientes" enlace="/admin/alertas" textoEnlace="Ver alertas">
+          {alertas && alertas.length > 0
+            ? <ListaAlertasPanel alertas={alertas} />
+            : <Vacio cargando={alertas === null} texto="No hay alertas pendientes." />}
+        </TarjetaPanel>
+
+        <TarjetaPanel titulo="Proyectos por estado" enlace="/admin/proyectos" textoEnlace="Ver proyectos">
+          {datosEstados.some((d) => d.valor > 0)
+            ? <DonaEstados datos={datosEstados} etiquetaTotal="Proyectos" />
+            : <Vacio cargando={estados === null} texto="Todavía no hay proyectos." />}
+        </TarjetaPanel>
+
+        <TarjetaPanel titulo="Actividad reciente" enlace="/admin/auditoria" textoEnlace="Ver auditoría">
+          {actividad && actividad.length > 0
+            ? <ListaActividadPanel registros={actividad} />
+            : <Vacio cargando={actividad === null} texto="Todavía no hay acciones registradas." />}
+        </TarjetaPanel>
       </div>
     </div>
   )

@@ -17,6 +17,11 @@ SECRET_KEY = env('SECRET_KEY', default='django-insecure-change-me-in-production'
 DEBUG = env('DEBUG', default=True)
 ALLOWED_HOSTS = env('ALLOWED_HOSTS', default=['localhost', '127.0.0.1', '.onrender.com'])
 
+# Render termina TLS en su proxy: sin esto, build_absolute_uri genera URLs http:// y el
+# navegador bloquea las imágenes en el frontend https (contenido mixto).
+if not DEBUG:
+	SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 INSTALLED_APPS = [
 	'django.contrib.admin',
 	'django.contrib.auth',
@@ -39,10 +44,16 @@ INSTALLED_APPS = [
 	'reportes',
 	'auditoria',
 	'formatos',
+	'iot',
 ]
 
 MIDDLEWARE = [
+	# Primero, para medir la petición completa (incluye la compresión).
+	'core.middleware.PeticionesLentasMiddleware',
 	'django.middleware.security.SecurityMiddleware',
+	# Comprime las respuestas JSON (los listados bajan ~70-80 %). Va arriba para comprimir
+	# el cuerpo ya final; no reemplaza nada si la respuesta ya trae Content-Encoding.
+	'django.middleware.gzip.GZipMiddleware',
 	'corsheaders.middleware.CorsMiddleware',
 	'django.contrib.sessions.middleware.SessionMiddleware',
 	'django.middleware.common.CommonMiddleware',
@@ -82,7 +93,15 @@ DATABASES_DEFAULT = {
 if env('DATABASE_URL', default=''):
 	# env.db() lee el VALOR de la variable; db_url_config('DATABASE_URL') recibía el texto literal y caía en SQLite.
 	DATABASES_DEFAULT = env.db('DATABASE_URL')
-	DATABASES_DEFAULT['CONN_MAX_AGE'] = 60
+	# CONN_MAX_AGE=0: la conexión a Neon se cierra al terminar cada petición.
+	# Django solo revisa la antigüedad de una conexión al empezar o terminar una petición, así
+	# que con cualquier valor > 0 la conexión de la última petición queda abierta (sin límite de
+	# tiempo) hasta que llegue otra o se detenga el proceso. Con 0 no quedan conexiones ociosas
+	# cuando no hay tráfico. Se puede subir con la variable de entorno CONN_MAX_AGE (segundos)
+	# para ahorrar la apertura TLS en cada petición; CONN_HEALTH_CHECKS descarta entonces las
+	# conexiones que Neon haya cerrado al suspender la base.
+	DATABASES_DEFAULT['CONN_MAX_AGE'] = env.int('CONN_MAX_AGE', default=0)
+	DATABASES_DEFAULT['CONN_HEALTH_CHECKS'] = True
 
 DATABASES = {'default': DATABASES_DEFAULT}
 
@@ -134,6 +153,10 @@ REST_FRAMEWORK = {
 		'rest_framework.filters.OrderingFilter',
 	),
 	'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+	# HU-27: una medición cada 30 s por dispositivo (iot.throttling.MedicionDispositivoThrottle).
+	'DEFAULT_THROTTLE_RATES': {
+		'iot_medicion': env('IOT_THROTTLE_MEDICION', default='1/30s'),
+	},
 }
 
 # --- Autenticación delegada a auth-service ---------------------------------
@@ -158,5 +181,22 @@ SPECTACULAR_SETTINGS = {
 	'COMPONENT_SPLIT_REQUEST': True,
 }
 
+# --- IoT (Módulo 2) ------------------------------------------------------------
+# Un dispositivo está "En línea" si su última lectura tiene a lo sumo estos minutos.
+IOT_MINUTOS_EN_LINEA = env.int('IOT_MINUTOS_EN_LINEA', default=5)
+
 ANTHROPIC_API_KEY = env('ANTHROPIC_API_KEY', default='')
 ANTHROPIC_MODEL = env('ANTHROPIC_MODEL', default='claude-sonnet-4-6')
+
+# --- Rendimiento ----------------------------------------------------------------
+# Peticiones que superen este tiempo quedan en el log con su número de consultas SQL.
+PETICION_LENTA_MS = env.int('PETICION_LENTA_MS', default=800)
+
+LOGGING = {
+	'version': 1,
+	'disable_existing_loggers': False,
+	'handlers': {'console': {'class': 'logging.StreamHandler'}},
+	'loggers': {
+		'rendimiento': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+	},
+}

@@ -88,3 +88,19 @@ db.sqlite3
 media/evidencias/*
 !media/evidencias/.gitkeep
 .superpowers/
+
+# ============================================
+# Firmware IoT: credenciales Wi-Fi y token del dispositivo
+# ============================================
+firmware/**/config.h
+
+# Config local de la vista previa (no versionar)
+.claude/launch.json
+
+# Archivos de asistentes de IA
+GEMINI.md
+
+# Pruebas E2E (Playwright): bases temporales, reportes y trazas
+frontend/e2e/.tmp/
+frontend/test-results/
+frontend/playwright-report/

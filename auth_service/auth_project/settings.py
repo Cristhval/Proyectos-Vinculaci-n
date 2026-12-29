@@ -37,8 +37,12 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+	# Primero, para medir la petición completa (incluye la compresión).
+	'auth_project.middleware.PeticionesLentasMiddleware',
 	'django.middleware.security.SecurityMiddleware',
 	'whitenoise.middleware.WhiteNoiseMiddleware',
+	# Después de WhiteNoise: los estáticos ya se sirven comprimidos; esto comprime el JSON.
+	'django.middleware.gzip.GZipMiddleware',
 	'corsheaders.middleware.CorsMiddleware',
 	'django.contrib.sessions.middleware.SessionMiddleware',
 	'django.middleware.common.CommonMiddleware',
@@ -63,6 +67,15 @@ TEMPLATES = [{
 }]
 
 DATABASES = {'default': env.db('DATABASE_URL', default=f'sqlite:///{BASE_DIR / "auth.sqlite3"}')}
+# CONN_MAX_AGE=0: la conexión a Neon se cierra al terminar cada petición.
+# Django solo revisa la antigüedad de una conexión al empezar o terminar una petición, así
+# que con cualquier valor > 0 la conexión de la última petición queda abierta (sin límite de
+# tiempo) hasta que llegue otra o se detenga el proceso. Con 0 no quedan conexiones ociosas
+# cuando no hay tráfico. Se puede subir con la variable de entorno CONN_MAX_AGE (segundos)
+# para ahorrar la apertura TLS en cada petición; CONN_HEALTH_CHECKS descarta entonces las
+# conexiones que Neon haya cerrado al suspender la base.
+DATABASES['default']['CONN_MAX_AGE'] = env.int('CONN_MAX_AGE', default=0)
+DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 
 AUTH_USER_MODEL = 'cuentas.Cuenta'
 AUTH_PASSWORD_VALIDATORS = [
@@ -174,6 +187,12 @@ GMAIL_REFRESH_TOKEN = env('GMAIL_REFRESH_TOKEN', default='')
 EMAIL_REMITENTE = env('EMAIL_REMITENTE', default='no-responder@localhost')
 EMAIL_REMITENTE_NOMBRE = env('EMAIL_REMITENTE_NOMBRE', default='Vinculación UNL')
 PASSWORD_RESET_TIMEOUT = 1800
+# Avisos por correo cuyo fallo no afecta la respuesta se envían tras el commit en un hilo
+# (cuentas/servicios/tareas.py). En pruebas van en línea para poder verificarlos.
+TAREAS_EN_SEGUNDO_PLANO = env.bool('TAREAS_EN_SEGUNDO_PLANO', default=not TESTING)
+
+# Peticiones que superen este tiempo quedan en el log con su número de consultas SQL.
+PETICION_LENTA_MS = env.int('PETICION_LENTA_MS', default=800)
 
 LOGGING = {
 	'version': 1,
@@ -182,5 +201,6 @@ LOGGING = {
 	'loggers': {
 		'cuentas': {'handlers': ['console'], 'level': 'INFO'},
 		'django.request': {'handlers': ['console'], 'level': 'ERROR'},
+		'rendimiento': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
 	},
 }

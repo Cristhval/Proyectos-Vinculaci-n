@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import toast from 'react-hot-toast'
-import { AlertCircle, Camera, CheckCircle2, Loader2, Lock, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, Loader2, Lock, Trash2 } from 'lucide-react'
 import { authApi } from '@/api/auth'
 import { carrerasApi, urlFoto, usuariosApi } from '@/api/usuarios'
 import { ROL_BADGE_STYLES, ROL_LABELS } from '@/lib/constants'
 import { useAuthStore } from '@/store/authStore'
 import type { Carrera, Usuario } from '@/types/usuarios'
+import SelectorCarrera from './SelectorCarrera'
+import Aviso from '@/components/ui/Aviso'
+import OperationStatusModal from '@/components/ui/OperationStatusModal'
+import { useOperacion } from '@/hooks/useOperacion'
 
 const ROLES_ACADEMICOS = ['ESTUDIANTE', 'DOCENTE', 'COORDINADOR']
 const TAMANO_MAXIMO = 10 * 1024 * 1024
@@ -53,7 +58,7 @@ const mensajeDe = (e: any, porDefecto: string) => e?.response?.data?.message || 
 
 const claseCampo = (error?: string) =>
   `w-full rounded-btn border bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-light transition-colors focus:outline-none focus:ring-2 ${
-    error ? 'border-red-500 focus:border-red-500 focus:ring-red-500/10' : 'border-line focus:border-ink focus:ring-ink/10'
+    error ? 'border-status-error focus:border-status-error focus:ring-status-error/15' : 'border-line focus:border-ink focus:ring-ink/10'
   }`
 
 function Campo({ etiqueta, obligatorio, error, ayuda, children, htmlFor }: {
@@ -84,11 +89,13 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 }
 
 export default function PerfilPage() {
-  const { user, setUser, setTokens } = useAuthStore()
+  const { user, setUser, setTokens } = useAuthStore(useShallow((s) => ({ user: s.user, setUser: s.setUser, setTokens: s.setTokens })))
   const [carreras, setCarreras] = useState<Carrera[]>([])
   const [form, setForm] = useState<Formulario | null>(user ? desdeUsuario(user) : null)
   const [errores, setErrores] = useState<Errores>({})
-  const [guardando, setGuardando] = useState(false)
+  // Guardar perfil: estado real en OperationStatusModal.
+  const operacion = useOperacion()
+  const guardando = operacion.ocupado
   const [cedula, setCedula] = useState('')
   const [errorCedula, setErrorCedula] = useState<string>()
   const [guardandoCedula, setGuardandoCedula] = useState(false)
@@ -102,11 +109,10 @@ export default function PerfilPage() {
       .catch(() => setCarreras([]))
   }, [setUser])
 
-  const porFacultad = useMemo(() => {
-    const grupos: Record<string, Carrera[]> = {}
-    carreras.forEach((c) => { (grupos[c.facultad] ??= []).push(c) })
-    return Object.entries(grupos).sort(([a], [b]) => a.localeCompare(b))
-  }, [carreras])
+  const ordenadas = useMemo(
+    () => [...carreras].sort((a, b) => a.facultad.localeCompare(b.facultad) || a.nombre.localeCompare(b.nombre)),
+    [carreras],
+  )
 
   if (!user || !form) return null
 
@@ -139,25 +145,32 @@ export default function PerfilPage() {
     const e = validar()
     setErrores(e)
     if (Object.keys(e).length) return toast.error('Revisa los campos marcados.')
-    setGuardando(true)
-    try {
-      const { data } = await usuariosApi.actualizarPerfil({
-        ...form,
-        carrera_id: form.carrera_id ? Number(form.carrera_id) : null,
-        fecha_nacimiento: form.fecha_nacimiento || null,
-      })
-      setUser(data.data)
-      setForm(desdeUsuario(data.data))
-      toast.success('Perfil actualizado')
-    } catch (err: any) {
-      const detalle = err?.response?.data?.data
-      if (detalle && typeof detalle === 'object') {
-        setErrores(Object.fromEntries(Object.entries(detalle).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)])))
-      }
-      toast.error(mensajeDe(err, 'No se pudo guardar el perfil'))
-    } finally {
-      setGuardando(false)
-    }
+    await operacion.ejecutar(
+      async () => {
+        try {
+          const { data } = await usuariosApi.actualizarPerfil({
+            ...form,
+            carrera_id: form.carrera_id ? Number(form.carrera_id) : null,
+            cargo: user.rol === 'ESTUDIANTE' ? '' : form.cargo,
+            fecha_nacimiento: form.fecha_nacimiento || null,
+          })
+          setUser(data.data)
+          setForm(desdeUsuario(data.data))
+        } catch (err: any) {
+          // Marca en el formulario los campos que el backend rechazó.
+          const detalle = err?.response?.data?.data
+          if (detalle && typeof detalle === 'object') {
+            setErrores(Object.fromEntries(Object.entries(detalle).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)])))
+          }
+          throw err
+        }
+      },
+      {
+        procesando: { titulo: 'Guardando perfil…' },
+        exito: { titulo: 'Perfil actualizado correctamente' },
+        traducirError: (err) => mensajeDe(err, ''),
+      },
+    )
   }
 
   const registrarCedula = async () => {
@@ -218,7 +231,7 @@ export default function PerfilPage() {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
           <div className="relative h-24 w-24 flex-shrink-0">
             {foto
-              ? <img src={foto} alt="Foto de perfil" className="h-24 w-24 rounded-full object-cover ring-1 ring-line" />
+              ? <img src={foto} alt="Foto de perfil" width={96} height={96} decoding="async" className="h-24 w-24 rounded-full object-cover ring-1 ring-line" />
               : <div className="flex h-24 w-24 items-center justify-center rounded-full bg-ink text-2xl font-semibold text-white">{iniciales}</div>}
             {subiendoFoto && (
               <div className="absolute inset-0 flex items-center justify-center rounded-full bg-white/70">
@@ -272,10 +285,9 @@ export default function PerfilPage() {
       </div>
 
       {pendientes.length > 0 && (
-        <div className="flex items-start gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <AlertCircle size={18} className="mt-0.5 flex-shrink-0" />
-          <p>Completa los datos obligatorios <span className="text-red-500">*</span> para terminar tu perfil.</p>
-        </div>
+        <Aviso variante="advertencia" titulo="Perfil incompleto">
+          Completa los datos obligatorios <span className="text-red-500">*</span> para terminar tu perfil.
+        </Aviso>
       )}
 
       <form onSubmit={guardar} className="rounded-card bg-white p-6 shadow-card sm:p-8" noValidate>
@@ -318,18 +330,14 @@ export default function PerfilPage() {
 
         <Seccion titulo="Datos académicos" descripcion={academico ? 'Tu carrera define los proyectos y reportes que verás.' : 'Opcional para tu rol.'}>
           <Campo etiqueta="Carrera" obligatorio={academico} htmlFor="carrera" error={errores.carrera_id}>
-            <select id="carrera" value={form.carrera_id} onChange={(e) => cambiar('carrera_id', e.target.value)} className={claseCampo(errores.carrera_id)}>
-              <option value="">Selecciona tu carrera</option>
-              {porFacultad.map(([facultad, lista]) => (
-                <optgroup key={facultad} label={facultad}>
-                  {lista.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            <SelectorCarrera id="carrera" carreras={ordenadas} valor={form.carrera_id} onCambiar={(v) => cambiar('carrera_id', v)} error={errores.carrera_id} />
           </Campo>
-          <Campo etiqueta="Cargo" htmlFor="cargo" ayuda="Por ejemplo: Docente titular, Coordinador de vinculación." error={errores.cargo}>
-            <input id="cargo" maxLength={100} value={form.cargo} onChange={(e) => cambiar('cargo', e.target.value)} className={claseCampo(errores.cargo)} />
-          </Campo>
+          {/* El cargo describe una función institucional: no aplica a estudiantes. */}
+          {user.rol !== 'ESTUDIANTE' && (
+            <Campo etiqueta="Cargo" htmlFor="cargo" ayuda="Por ejemplo: Docente titular, Coordinador de vinculación." error={errores.cargo}>
+              <input id="cargo" maxLength={100} value={form.cargo} onChange={(e) => cambiar('cargo', e.target.value)} className={claseCampo(errores.cargo)} />
+            </Campo>
+          )}
         </Seccion>
 
         <Seccion titulo="Contacto" descripcion="Para coordinar actividades de los proyectos. No se muestra públicamente.">
@@ -353,11 +361,12 @@ export default function PerfilPage() {
         </Seccion>
 
         <div className="flex justify-end border-t border-line pt-6">
-          <button type="submit" disabled={guardando} className="inline-flex items-center gap-2 rounded-btn bg-ink px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-ink/90 disabled:opacity-50">
+          <button type="submit" disabled={guardando} className="inline-flex items-center gap-2 rounded-btn bg-naranja px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-naranja-hover disabled:opacity-50">
             {guardando && <Loader2 size={15} className="animate-spin" />} Guardar cambios
           </button>
         </div>
       </form>
+      <OperationStatusModal operacion={operacion} />
     </div>
   )
 }

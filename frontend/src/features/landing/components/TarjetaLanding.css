@@ -1,0 +1,105 @@
+/* Tarjeta interactiva reutilizable de la landing.
+   Hover/foco: sube 3 px, el borde pasa a azul marino al 30 % y una línea naranja
+   de 2 px crece de izquierda a derecha en el borde superior. Sin sombras grandes. */
+
+.tarjeta-landing {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-superficie, #fff);
+  border: 1px solid var(--color-borde);
+  border-radius: 10px;
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Línea naranja superior que crece de izquierda a derecha. */
+.tarjeta-landing::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--color-naranja);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tarjeta-landing:hover,
+.tarjeta-landing:focus-visible,
+.tarjeta-landing:focus-within {
+  transform: translateY(-3px);
+  border-color: rgb(var(--rgb-marino) / 0.3);
+  box-shadow: 0 1px 2px rgba(20, 33, 58, 0.06);
+}
+
+.tarjeta-landing:hover::before,
+.tarjeta-landing:focus-visible::before,
+.tarjeta-landing:focus-within::before {
+  transform: scaleX(1);
+}
+
+/* Ícono: se desplaza 2 px a la derecha. */
+.tarjeta-landing__icono {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tarjeta-landing:hover .tarjeta-landing__icono,
+.tarjeta-landing:focus-within .tarjeta-landing__icono {
+  transform: translateX(2px);
+}
+
+/* Número (p. ej. pasos de «Cómo funciona»): se rellena de naranja. */
+.tarjeta-landing__num {
+  transition:
+    background-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tarjeta-landing:hover .tarjeta-landing__num,
+.tarjeta-landing:focus-within .tarjeta-landing__num {
+  background: var(--color-naranja);
+  border-color: var(--color-naranja);
+  color: #fff;
+}
+
+/* Flecha «Ver más»: avanza 4 px. */
+.tarjeta-landing__flecha {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tarjeta-landing:hover .tarjeta-landing__flecha,
+.tarjeta-landing:focus-within .tarjeta-landing__flecha {
+  transform: translateX(4px);
+}
+
+/* Movimiento reducido: solo cambia el borde; sin desplazamientos. */
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-landing,
+  .tarjeta-landing::before,
+  .tarjeta-landing__icono,
+  .tarjeta-landing__num,
+  .tarjeta-landing__flecha {
+    transition-property: border-color, background-color, color;
+    transition-duration: 180ms;
+  }
+  .tarjeta-landing:hover,
+  .tarjeta-landing:focus-visible,
+  .tarjeta-landing:focus-within {
+    transform: none;
+    box-shadow: none;
+  }
+  .tarjeta-landing:hover::before,
+  .tarjeta-landing:focus-visible::before,
+  .tarjeta-landing:focus-within::before {
+    transform: scaleX(1);
+  }
+  .tarjeta-landing:hover .tarjeta-landing__icono,
+  .tarjeta-landing:focus-within .tarjeta-landing__icono,
+  .tarjeta-landing:hover .tarjeta-landing__flecha,
+  .tarjeta-landing:focus-within .tarjeta-landing__flecha {
+    transform: none;
+  }
+}

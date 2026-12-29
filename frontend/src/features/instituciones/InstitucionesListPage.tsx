@@ -1,18 +1,28 @@
 import { useEffect, useState, useCallback } from 'react'
+import { SkeletonTabla } from '@/components/ui/Skeleton'
 import {
-  Plus, Search, X, Building2, Filter, RotateCcw, ChevronLeft, ChevronRight,
-  ChevronDown, Mail, Phone, Globe, Hash, Pencil, Trash2,
-  CheckCircle2, ShieldOff, ShieldCheck,
+  Plus, Search, X, Building2, Filter, RotateCcw,
+  ChevronDown, Mail, Phone, Globe, Hash, MapPin,
+  ShieldOff, ShieldCheck,
 } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { institucionesApi } from '@/api/convenios'
 import { conveniosApi } from '@/api/convenios'
 import { usePermissions } from '@/hooks/usePermissions'
 import Modal from '@/components/ui/Modal'
 import ConfirmModal from '@/components/ui/ConfirmModal'
+import OperationStatusModal from '@/components/ui/OperationStatusModal'
+import { useOperacion } from '@/hooks/useOperacion'
 import EstadoBadge from '@/components/ui/EstadoBadge'
+import ActionIcon from '@/components/ui/ActionIcon'
+import Pildora from '@/components/ui/Pildora'
+import BotonCopiar from '@/components/ui/BotonCopiar'
+import BotonActualizar from '@/components/ui/BotonActualizar'
+import Paginacion from '@/components/ui/Paginacion'
+import Tendencia, { compararPeriodos, fechasRecientes, type DatosTendencia } from '@/components/ui/Tendencia'
+import { CampoForm, SeccionForm, inputForm, BOTON_CANCELAR, BOTON_PRINCIPAL } from '@/components/ui/CampoForm'
 import type { Institucion } from '@/types/convenios'
+import { Metrica as StatCard, claseResumen } from '@/components/panel/Metricas'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
@@ -38,6 +48,7 @@ export default function InstitucionesListPage() {
 
   const [stats, setStats] = useState<Stats>({ total: 0, activas: 0, inactivas: 0, conConvenios: 0 })
   const [statsLoading, setStatsLoading] = useState(true)
+  const [tendencia, setTendencia] = useState<DatosTendencia | null>(null)
 
   const [showForm, setShowForm] = useState(false)
   const [editInst, setEditInst] = useState<Institucion | null>(null)
@@ -67,6 +78,11 @@ export default function InstitucionesListPage() {
       }
 
       setStats({ total, activas, inactivas, conConvenios })
+      // Tendencia: instituciones registradas en las últimas 4 semanas frente a las 4 anteriores.
+      const { todas } = await fechasRecientes((pagina) =>
+        institucionesApi.list({ page: String(pagina), page_size: '100', ordering: '-creado_en' }).then((r) => r.data),
+      )
+      setTendencia(compararPeriodos(todas))
     } catch {
       /* silencioso */
     } finally {
@@ -111,7 +127,6 @@ export default function InstitucionesListPage() {
 
   const hasActiveFilters = !!search || !!filterActiva
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
 
@@ -158,13 +173,14 @@ export default function InstitucionesListPage() {
   return (
     <div className="space-y-6">
       {/* ═══════════════ HEADER ═══════════════ */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <div className="flex items-center gap-2 mb-1">
           <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight leading-tight">
             Instituciones
           </h1>
           {!statsLoading && (
-            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-bg-soft text-ink-muted border border-line">
+            <span className="inline-flex items-center px-2 py-0.5 text-2xs font-semibold rounded-full bg-naranja-suave text-naranja-hover">
               {stats.total} en total
             </span>
           )}
@@ -173,15 +189,18 @@ export default function InstitucionesListPage() {
           Gestión de las instituciones contraparte y entidades externas para convenios de vinculación.
         </p>
       </div>
+        <BotonActualizar onActualizar={() => Promise.all([loadInstituciones(), loadStats()])} mensaje="Lista de instituciones actualizada" />
+      </div>
 
       {/* ═══════════════ STATS ═══════════════ */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 border-t border-b border-slate-200 overflow-hidden [&>*:not(:first-child)]:border-l [&>*:not(:first-child)]:border-slate-200">
+      <div className={claseResumen}>
         <StatCard
           label="Total instituciones"
           value={stats.total}
           icon={Building2}
           accent="indigo"
           loading={statsLoading}
+          extra={tendencia && <Tendencia datos={tendencia} que="Instituciones registradas" />}
         />
         <StatCard
           label="Activas"
@@ -228,7 +247,7 @@ export default function InstitucionesListPage() {
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                  className="w-full h-9 pl-9 pr-3 border border-line rounded-btn bg-white text-sm text-ink placeholder:text-ink-light focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-all"
+                  className="w-full h-9 pl-9 pr-3 border border-line rounded-btn bg-white text-sm text-ink placeholder:text-ink-light focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-all"
                   placeholder="Nombre, sigla o correo..."
                 />
               </div>
@@ -279,7 +298,7 @@ export default function InstitucionesListPage() {
           </div>
           <button
             onClick={() => setShowForm(true)}
-            className="inline-flex items-center justify-center gap-2 h-8 px-3 text-[13px] font-semibold rounded-btn bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 btn-glow transition-all"
+            className="inline-flex items-center justify-center gap-2 h-8 px-3 text-[13px] font-semibold rounded-btn bg-naranja text-white hover:bg-naranja-hover shadow-sm shadow-emerald-600/20 btn-glow transition-all"
           >
             <Plus size={14} strokeWidth={2.5} />
             <span className="hidden sm:inline">Nueva institución</span>
@@ -288,19 +307,14 @@ export default function InstitucionesListPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-[3px] border-line border-t-emerald-600 rounded-full animate-spin" />
-              <p className="text-xs text-ink-muted">Cargando instituciones...</p>
-            </div>
-          </div>
+          <SkeletonTabla filas={pageSize} columnas={5} altoFila={60} etiqueta="Cargando instituciones…" />
         ) : instituciones.length === 0 ? (
           <EmptyInstituciones hasFilters={hasActiveFilters} onClear={handleClear} onCreate={() => setShowForm(true)} />
         ) : (
           <div className="w-full overflow-x-auto">
             <table className="w-full text-sm table-fixed min-w-[640px]">
               <thead>
-                <tr className="bg-bg-soft/60 border-b border-line">
+                <tr className="border-b border-line">
                   <Th style={{ width: '35%' }}>Institución</Th>
                   <Th style={{ width: '12%' }} className="text-center">Sigla</Th>
                   <Th style={{ width: '28%' }}>Contacto</Th>
@@ -316,8 +330,8 @@ export default function InstitucionesListPage() {
                   >
                     <td className="px-4 py-3 align-middle overflow-hidden">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-900 flex items-center justify-center flex-shrink-0">
-                          <Building2 size={15} />
+                        <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                          <Building2 size={15} strokeWidth={1.8} />
                         </div>
                         <div className="min-w-0 overflow-hidden">
                           <p className="font-semibold text-ink text-[13px] truncate" title={inst.nombre}>
@@ -332,26 +346,22 @@ export default function InstitucionesListPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 align-middle text-center overflow-hidden">
-                      {inst.sigla ? (
-                        <span className="sigla-badge inline-block font-semibold whitespace-nowrap text-[11px]" title={inst.sigla}>
-                          {inst.sigla}
-                        </span>
-                      ) : (
-                        <span className="sigla-badge sigla-badge--empty inline-block font-semibold whitespace-nowrap text-[11px]">—</span>
-                      )}
+                      <Pildora ancho="w-[84px]" titulo={inst.sigla || 'Sin sigla'}>{inst.sigla || '—'}</Pildora>
                     </td>
                     <td className="px-4 py-3 align-middle overflow-hidden">
                       <div className="space-y-0.5 min-w-0 overflow-hidden">
                         {inst.email ? (
-                          <div className="flex items-center gap-1.5 text-[12px] text-ink min-w-0 overflow-hidden">
-                            <Mail size={11} className="text-blue-500 flex-shrink-0" />
-                            <span className="truncate" title={inst.email}>{inst.email}</span>
+                          <div className="flex w-full items-center gap-1.5 text-[12px] text-ink-muted min-w-0" title={inst.email}>
+                            <Mail size={10} strokeWidth={2} className="text-naranja flex-shrink-0" />
+                            <span className="min-w-0 flex-1 truncate">{inst.email}</span>
+                            <BotonCopiar valor={inst.email} etiqueta="correo" />
                           </div>
                         ) : null}
                         {inst.telefono ? (
-                          <div className="flex items-center gap-1.5 text-[11px] text-ink-muted min-w-0 overflow-hidden">
-                            <Phone size={11} className="text-emerald-500 flex-shrink-0" />
-                            <span className="truncate" title={inst.telefono}>{inst.telefono}</span>
+                          <div className="flex w-full items-center gap-1.5 text-[12px] text-ink-muted min-w-0" title={inst.telefono}>
+                            <Phone size={10} strokeWidth={2} className="text-ink-light flex-shrink-0" />
+                            <span className="min-w-0 flex-1 truncate tabular-nums">{inst.telefono}</span>
+                            <BotonCopiar valor={inst.telefono} etiqueta="teléfono" />
                           </div>
                         ) : null}
                         {inst.sitio_web ? (
@@ -359,9 +369,9 @@ export default function InstitucionesListPage() {
                             href={normalizeUrl(inst.sitio_web)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] text-blue-900 hover:text-blue-700 hover:underline transition-colors min-w-0 overflow-hidden"
+                            className="inline-flex items-center gap-1.5 text-[12px] text-ink-2 hover:text-naranja hover:underline transition-colors min-w-0 overflow-hidden"
                           >
-                            <Globe size={11} />
+                            <Globe size={10} strokeWidth={2} className="flex-shrink-0" />
                             <span className="truncate">{cleanUrl(inst.sitio_web)}</span>
                           </a>
                         ) : null}
@@ -374,19 +384,9 @@ export default function InstitucionesListPage() {
                       <EstadoBadge estado={inst.activa ? 'ACTIVO' : 'INACTIVO'} texto={inst.activa ? 'Activa' : 'Inactiva'} />
                     </td>
                     <td className="px-4 py-3 align-middle overflow-hidden">
-                      <div className="flex items-center justify-end gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
-                        <ActionIconButton
-                          icon={<Pencil size={14} />}
-                          color="emerald"
-                          tooltip="Editar institución"
-                          onClick={() => setEditInst(inst)}
-                        />
-                        <ActionIconButton
-                          icon={<Trash2 size={14} />}
-                          color="rose"
-                          tooltip="Eliminar institución"
-                          onClick={() => handleDeleteClick(inst)}
-                        />
+                      <div className="flex items-center justify-end gap-1">
+                        <ActionIcon icon="editar" enabled onClick={() => setEditInst(inst)} tooltipActivo="Editar institución" tooltipDeshabilitado="" />
+                        <ActionIcon icon="eliminar" enabled onClick={() => handleDeleteClick(inst)} tooltipActivo="Eliminar institución" tooltipDeshabilitado="" />
                       </div>
                     </td>
                   </tr>
@@ -396,41 +396,19 @@ export default function InstitucionesListPage() {
           </div>
         )}
 
-        {/* ═══════════════ PAGINACIÓN ═══════════════ */}
-        {total > 0 && !loading && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-line bg-bg-soft/30">
-            <div className="flex items-center gap-2 text-sm text-ink-muted">
-              <span className="text-xs">Filas por página</span>
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}
-                className="h-9 px-3 pr-8 border border-line bg-white text-sm text-ink rounded-btn focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 appearance-none bg-no-repeat"
-                style={{ backgroundImage: "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5'%3e%3cpath d='M6 9l6 6 6-6'/%3e%3c/svg%3e\")", backgroundPosition: "right 0.625rem center" }}
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-              <span className="hidden sm:inline ml-2 text-xs">
-                {from}–{to} de <span className="font-semibold text-ink">{total}</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <PageButton onClick={() => setPage(1)} disabled={page === 1} iconOnly>«</PageButton>
-              <PageButton onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} iconOnly>
-                <ChevronLeft size={14} />
-              </PageButton>
-              <span className="px-3 h-9 inline-flex items-center text-sm font-medium text-ink bg-white border border-line rounded-btn">
-                {page} <span className="text-ink-muted">/ {totalPages}</span>
-              </span>
-              <PageButton onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} iconOnly>
-                <ChevronRight size={14} />
-              </PageButton>
-              <PageButton onClick={() => setPage(totalPages)} disabled={page === totalPages} iconOnly>»</PageButton>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* ═══════════════ PAGINACIÓN ═══════════════ */}
+      {total > 0 && !loading && (
+        <Paginacion
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          opciones={PAGE_SIZE_OPTIONS}
+          onPage={setPage}
+          onPageSize={(n) => { setPageSize(n); setPage(1) }}
+        />
+      )}
 
       {/* ═══════════════ MODALES ═══════════════ */}
       <InstitucionFormModal
@@ -451,15 +429,16 @@ export default function InstitucionesListPage() {
         mensaje={deleteInfo?.hasConvenios
           ? 'Esta institución tiene convenios asociados. Primero elimina o reasigna los convenios vinculados para poder continuar.'
           : `Se eliminará la institución ${deleteInst?.nombre || ''}. Esta acción no se puede deshacer.`}
-        confirmLabel={deleteInfo?.hasConvenios ? 'Entendido' : 'Sí, eliminar'}
-        cancelLabel={deleteInfo?.hasConvenios ? undefined : 'Cancelar'}
-        confirmColor="emerald"
+        confirmLabel={deleteInfo?.hasConvenios ? 'Entendido' : 'Eliminar institución'}
+        cancelLabel="Cancelar"
+        tono={deleteInfo?.hasConvenios ? 'primario' : 'peligro'}
+        soloAceptar={Boolean(deleteInfo?.hasConvenios)}
         onConfirm={deleteInfo?.hasConvenios ? () => { setDeleteInst(null); setDeleteInfo(null) } : handleDelete}
         onCancel={() => { setDeleteInst(null); setDeleteInfo(null) }}
       >
         {deleteInst && !deleteInfo?.hasConvenios && (
-          <div className="flex items-center gap-3 p-3 bg-bg-soft border border-line rounded-none">
-            <div className="w-10 h-10 rounded-none bg-blue-50 text-blue-900 flex items-center justify-center flex-shrink-0">
+          <div className="flex items-center gap-3 p-3 bg-[#F3F6FA] rounded-lg">
+            <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
               <Building2 size={18} />
             </div>
             <div className="min-w-0">
@@ -487,94 +466,6 @@ function Th({ children, className = '', style }: { children: React.ReactNode; cl
   )
 }
 
-function StatCard({
-  label, value, icon: Icon, accent, loading,
-}: {
-  label: string
-  value: number
-  icon: LucideIcon
-  accent: 'indigo' | 'emerald' | 'slate' | 'amber'
-  loading?: boolean
-}) {
-  const ACCENTS = {
-    indigo:  { bg: 'bg-indigo-50',  text: 'text-indigo-600',  hex: '#4F46E5' },
-    emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', hex: '#059669' },
-    slate:   { bg: 'bg-slate-50',   text: 'text-slate-600',   hex: '#475569' },
-    amber:   { bg: 'bg-amber-50',   text: 'text-amber-600',   hex: '#D97706' },
-  } as const
-  const a = ACCENTS[accent]
-  return (
-    <div className="group relative overflow-hidden py-5 px-6 transition-colors duration-300 hover:bg-slate-50">
-      <div className="flex items-center justify-between mb-4">
-        <div className={`flex items-center justify-center w-10 h-10 rounded-xl ${a.bg} ${a.text} transition-transform duration-300 group-hover:scale-110`}>
-          <Icon size={18} strokeWidth={2.25} />
-        </div>
-      </div>
-      {loading ? (
-        <div className="h-10 w-16 bg-bg-soft rounded animate-pulse" />
-      ) : (
-        <div className="text-4xl font-bold tracking-tight text-slate-900 transition-transform duration-300 group-hover:-translate-y-0.5">
-          {value.toLocaleString('es-EC')}
-        </div>
-      )}
-      <div className="mt-3 flex items-center gap-2">
-        <div 
-          className="h-px w-4 transition-all duration-300 group-hover:w-8"
-          style={{ backgroundColor: a.hex, opacity: 0.6 }}
-        />
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-          {label}
-        </span>
-      </div>
-      <div 
-        className="absolute bottom-0 left-0 right-0 h-0.5 scale-x-0 transition-transform duration-300 group-hover:scale-x-100 origin-left"
-        style={{ backgroundColor: a.hex }}
-      />
-    </div>
-  )
-}
-
-function ActionIconButton({
-  icon, color, tooltip, onClick,
-}: {
-  icon: React.ReactNode
-  color: 'emerald' | 'rose'
-  tooltip: string
-  onClick: () => void
-}) {
-  const colorCls = {
-    emerald: 'text-emerald-600 hover:bg-emerald-600 hover:text-white',
-    rose:    'text-rose-600 hover:bg-rose-600 hover:text-white',
-  }[color]
-  return (
-    <button
-      onClick={onClick}
-      title={tooltip}
-      className={`h-8 w-8 inline-flex items-center justify-center rounded-none transition-colors ${colorCls}`}
-    >
-      {icon}
-    </button>
-  )
-}
-
-function PageButton({
-  children, onClick, disabled, iconOnly,
-}: {
-  children: React.ReactNode
-  onClick: () => void
-  disabled?: boolean
-  iconOnly?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center ${iconOnly ? 'w-9 h-9' : 'h-9 px-3'} text-sm font-medium rounded-btn border border-line bg-white text-ink hover:bg-bg-soft disabled:opacity-40 disabled:cursor-not-allowed transition-colors`}
-    >
-      {children}
-    </button>
-  )
-}
 
 function SelectInput({
   value, onChange, options, placeholder,
@@ -589,7 +480,7 @@ function SelectInput({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full h-9 appearance-none pl-3 pr-9 border border-line rounded-btn bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-all cursor-pointer"
+        className="w-full h-9 appearance-none pl-3 pr-9 border border-line rounded-btn bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-ink transition-all cursor-pointer"
       >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((o) => (
@@ -633,7 +524,7 @@ function EmptyInstituciones({
         ) : (
           <button
             onClick={onCreate}
-            className="inline-flex items-center gap-2 h-9 px-4 text-sm font-semibold rounded-btn bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+            className="inline-flex items-center gap-2 h-9 px-4 text-sm font-semibold rounded-btn bg-naranja text-white hover:bg-naranja-hover transition-colors"
           >
             <Plus size={14} strokeWidth={2.5} />
             Nueva institución
@@ -661,7 +552,8 @@ function InstitucionFormModal({
     telefono: '', email: '', sitio_web: '', activa: true,
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [saving, setSaving] = useState(false)
+  const operacion = useOperacion()
+  const saving = operacion.ocupado
   const [showConfirm, setShowConfirm] = useState(false)
 
   useEffect(() => {
@@ -714,55 +606,45 @@ function InstitucionFormModal({
     setShowConfirm(true)
   }
 
-  const handleSubmit = async () => {
-    setSaving(true)
-    try {
-      let sitioWeb = form.sitio_web.trim()
-      if (sitioWeb && !/^https?:\/\//i.test(sitioWeb)) {
-        sitioWeb = `https://${sitioWeb}`
-      }
-      const payload: Record<string, unknown> = {
-        nombre: form.nombre.trim(),
-        sigla: form.sigla.trim(),
-        descripcion: form.descripcion.trim(),
-        direccion: form.direccion.trim(),
-        telefono: form.telefono.trim(),
-        email: form.email.trim(),
-        sitio_web: sitioWeb,
-        activa: form.activa,
-      }
-      if (isEdit && institucion) {
-        await institucionesApi.update(institucion.id, payload)
-      } else {
-        await institucionesApi.create(payload)
-      }
-      toast.success('Institución guardada')
-      onClose()
-      onSaved()
-    } catch (err) {
-      const data = (err as { response?: { data?: Record<string, string[]> | string } })?.response?.data
-      let msg = 'Error al guardar'
-      if (typeof data === 'string') {
-        msg = data
-      } else if (data && typeof data === 'object') {
-        const fieldLabels: Record<string, string> = {
-          nombre: 'Nombre', sigla: 'Sigla', descripcion: 'Descripción',
-          direccion: 'Dirección', telefono: 'Teléfono', email: 'Email',
-          sitio_web: 'Sitio web',
-        }
-        const parts: string[] = []
-        for (const [key, val] of Object.entries(data)) {
-          const label = fieldLabels[key] || key
-          const text = Array.isArray(val) ? val.join(', ') : String(val)
-          parts.push(`${label}: ${text}`)
-        }
-        if (parts.length > 0) msg = parts.join(' | ')
-      }
-      console.error('[Institucion create/update] error:', err)
-      toast.error(msg)
-    } finally {
-      setSaving(false)
+  /** Errores del backend por campo, con etiqueta legible: "Nombre: ya existe". */
+  const mensajeInstitucion = (err: unknown): string | null => {
+    const data = (err as { response?: { data?: Record<string, string[]> | string } })?.response?.data
+    if (!data || typeof data !== 'object') return null
+    const fieldLabels: Record<string, string> = {
+      nombre: 'Nombre', sigla: 'Sigla', descripcion: 'Descripción',
+      direccion: 'Dirección', telefono: 'Teléfono', email: 'Email',
+      sitio_web: 'Sitio web',
     }
+    const parts = Object.entries(data)
+      .filter(([key, val]) => key in fieldLabels && (Array.isArray(val) || typeof val === 'string'))
+      .map(([key, val]) => `${fieldLabels[key]}: ${Array.isArray(val) ? val.join(', ') : String(val)}`)
+    return parts.length > 0 ? parts.join(' · ') : null
+  }
+
+  const handleSubmit = () => {
+    let sitioWeb = form.sitio_web.trim()
+    if (sitioWeb && !/^https?:\/\//i.test(sitioWeb)) {
+      sitioWeb = `https://${sitioWeb}`
+    }
+    const payload: Record<string, unknown> = {
+      nombre: form.nombre.trim(),
+      sigla: form.sigla.trim(),
+      descripcion: form.descripcion.trim(),
+      direccion: form.direccion.trim(),
+      telefono: form.telefono.trim(),
+      email: form.email.trim(),
+      sitio_web: sitioWeb,
+      activa: form.activa,
+    }
+    void operacion.ejecutar(
+      () => (isEdit && institucion ? institucionesApi.update(institucion.id, payload) : institucionesApi.create(payload)),
+      {
+        procesando: { titulo: isEdit ? 'Guardando institución…' : 'Creando institución…' },
+        exito: { titulo: isEdit ? 'Institución actualizada correctamente' : 'Institución creada correctamente' },
+        alAceptar: () => { onClose(); onSaved() },
+        traducirError: mensajeInstitucion,
+      },
+    )
   }
 
   return (
@@ -771,115 +653,103 @@ function InstitucionFormModal({
       onClose={onClose}
       title={isEdit ? 'Editar institución' : 'Nueva institución'}
       subtitle={isEdit ? institucion?.nombre : 'Registra una nueva institución contraparte.'}
-      icon={<Building2 size={20} className="text-blue-900" />}
       size="xl"
       footer={
         <>
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium rounded-btn text-ink bg-white border border-line hover:bg-bg-soft transition-colors">
+          <button onClick={onClose} className={BOTON_CANCELAR}>
             Cancelar
           </button>
-          <button onClick={handleRequestSubmit} disabled={saving} className="px-4 py-2 text-sm font-semibold rounded-btn text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+          <button onClick={handleRequestSubmit} disabled={saving} className={BOTON_PRINCIPAL}>
             {saving ? 'Guardando...' : 'Guardar'}
           </button>
         </>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-6">
         <div className="space-y-4">
-          <SectionLabel>Información general</SectionLabel>
-          <Field label="Nombre *" error={errors.nombre}>
+          <SeccionForm>Información general</SeccionForm>
+          <CampoForm label="Nombre" requerido error={errors.nombre} icono={Building2}>
             <input
               value={form.nombre}
               onChange={(e) => update('nombre', e.target.value)}
-              className={inputCls(errors.nombre)}
+              className={inputForm(errors.nombre)}
               placeholder="Ej: Universidad Nacional de Loja"
               maxLength={255}
             />
-          </Field>
-          <Field label="Sigla *">
+          </CampoForm>
+          <CampoForm label="Sigla" requerido icono={Hash} ayuda={`${form.sigla.length}/10 caracteres`}>
             <input
               value={form.sigla}
               onChange={(e) => update('sigla', e.target.value.toUpperCase().slice(0, 10))}
-              className={inputCls()}
+              className={inputForm()}
               placeholder="Ej: UNL"
               maxLength={10}
             />
-            <p className={`text-xs mt-1 ${form.sigla.length >= 10 ? 'text-amber-600' : 'text-ink-light'}`}>
-              {form.sigla.length}/10 caracteres
-            </p>
-          </Field>
-          <Field label="Descripción *">
+          </CampoForm>
+          <CampoForm label="Descripción" requerido>
             <textarea
               value={form.descripcion}
               onChange={(e) => update('descripcion', e.target.value)}
-              className={`${inputCls()} resize-none`}
+              className={`${inputForm(undefined, { area: true })} resize-none`}
               placeholder="Descripción breve de la institución..."
               rows={3}
             />
-          </Field>
-          <Field label="Dirección *">
+          </CampoForm>
+          <CampoForm label="Dirección" requerido icono={MapPin}>
             <input
               value={form.direccion}
               onChange={(e) => update('direccion', e.target.value)}
-              className={inputCls()}
+              className={inputForm()}
               placeholder="Dirección física"
               maxLength={255}
             />
-          </Field>
+          </CampoForm>
         </div>
         <div className="space-y-4">
-          <SectionLabel>Contacto y estado</SectionLabel>
-          <Field label="Teléfono *">
+          <SeccionForm>Contacto y estado</SeccionForm>
+          <CampoForm label="Teléfono" requerido icono={Phone}>
             <input
               value={form.telefono}
               onChange={(e) => update('telefono', e.target.value)}
-              className={inputCls()}
+              className={inputForm()}
               placeholder="Ej: +593 7 258 1234"
               maxLength={20}
             />
-          </Field>
-          <Field label="Email *" error={errors.email}>
+          </CampoForm>
+          <CampoForm label="Email" requerido error={errors.email} icono={Mail}>
             <input
               type="email"
               value={form.email}
               onChange={(e) => update('email', e.target.value)}
-              className={inputCls(errors.email)}
+              className={inputForm(errors.email)}
               placeholder="contacto@ejemplo.com"
             />
-          </Field>
-          <Field label="Sitio web *" error={errors.sitio_web}>
+          </CampoForm>
+          <CampoForm label="Sitio web" requerido error={errors.sitio_web} icono={Globe}>
             <input
               value={form.sitio_web}
               onChange={(e) => update('sitio_web', e.target.value)}
-              className={inputCls(errors.sitio_web)}
+              className={inputForm(errors.sitio_web)}
               placeholder="https://ejemplo.com"
             />
-          </Field>
-          <div>
-            <label className="block text-xs font-medium text-ink-muted mb-1.5">Estado</label>
-            <div className="flex items-center gap-3 px-3 py-2.5 border border-line rounded-btn bg-white">
-              <button
-                type="button"
-                onClick={() => update('activa', !form.activa)}
-                className={`relative inline-flex h-6 w-11 items-center rounded-none transition-colors ${form.activa ? 'bg-emerald-600' : 'bg-line-strong'}`}
-              >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${form.activa ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
-              <span className="text-sm font-medium text-ink">
-                {form.activa ? 'Activa' : 'Inactiva'}
-              </span>
-              {!form.activa && (
-                <span className="text-xs text-amber-600 ml-auto">
-                  No podrá ser utilizada en nuevos convenios
-                </span>
-              )}
+          </CampoForm>
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-[#F3F6FA] px-3.5 py-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-ink">Estado de la institución</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {form.activa ? 'Activa: disponible para asociar a convenios.' : 'Inactiva: no podrá usarse en nuevos convenios.'}
+              </p>
             </div>
-          </div>
-          <div className="flex items-start gap-2 p-3 bg-emerald-50 border border-emerald-200/70 rounded-lg">
-            <CheckCircle2 size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-emerald-700">
-              Las instituciones activas estarán disponibles para asociar a los convenios de vinculación.
-            </p>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={form.activa}
+              aria-label="Estado de la institución"
+              onClick={() => update('activa', !form.activa)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${form.activa ? 'bg-emerald-600' : 'bg-line-strong'}`}
+            >
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${form.activa ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
           </div>
         </div>
       </div>
@@ -887,9 +757,11 @@ function InstitucionFormModal({
         isOpen={showConfirm}
         titulo={isEdit ? '¿Guardar cambios?' : '¿Crear institución?'}
         mensaje={isEdit ? 'Se actualizarán los datos de la institución. ¿Estás seguro?' : 'Se creará una nueva institución en el sistema. ¿Estás seguro?'}
-        onConfirm={async () => { setShowConfirm(false); await handleSubmit() }}
+        confirmLabel={isEdit ? 'Guardar cambios' : 'Crear institución'}
+        onConfirm={() => { setShowConfirm(false); handleSubmit() }}
         onCancel={() => setShowConfirm(false)}
       />
+      <OperationStatusModal operacion={operacion} />
     </Modal>
   )
 }
@@ -897,38 +769,6 @@ function InstitucionFormModal({
 /* ─────────────────────────────────────────────
    HELPERS
    ───────────────────────────────────────────── */
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <h4 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider -mb-1">
-      {children}
-    </h4>
-  )
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  const trimmed = label.trim()
-  const hasAsterisk = trimmed.endsWith('*')
-  const baseText = hasAsterisk ? trimmed.slice(0, -1).trimEnd() : trimmed
-  return (
-    <div>
-      <label className="block text-xs font-medium text-ink-muted mb-1.5">
-        {baseText}
-        {hasAsterisk && <span className="text-rose-500 ml-0.5">*</span>}
-      </label>
-      {children}
-      {error && <p className="text-xs text-red-500 mt-1 animate-fade-in">{error}</p>}
-    </div>
-  )
-}
-
-function inputCls(error?: string) {
-  return `w-full px-3 py-2 border text-sm rounded-btn transition-all focus:outline-none focus:ring-2 ${
-    error
-      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-400'
-      : 'border-line focus:ring-emerald-500/20 focus:border-emerald-400'
-  }`
-}
-
 function normalizeUrl(url: string): string {
   if (!url) return '#'
   if (/^https?:\/\//i.test(url)) return url

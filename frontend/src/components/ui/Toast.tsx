@@ -27,6 +27,7 @@ function Toast({ type, title, subtitle, id }: ToastContent & { id: string }) {
 
   return (
     <div
+      role={type === 'error' ? 'alert' : 'status'}
       className={`${c.bg} w-[320px] shadow-lg pointer-events-auto`}
     >
       <div className="flex items-center gap-3 p-4">
@@ -40,6 +41,8 @@ function Toast({ type, title, subtitle, id }: ToastContent & { id: string }) {
           )}
         </div>
         <button
+          type="button"
+          aria-label="Cerrar aviso"
           onClick={() => toast.dismiss(id)}
           className="shrink-0 p-1 hover:bg-white/10 rounded-none transition-colors"
         >
