@@ -1,0 +1,118 @@
+name: Pruebas
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API principal
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Comprobar que no faltan migraciones
+        run: python manage.py makemigrations --check --dry-run
+      - name: Pruebas
+        run: python manage.py test --parallel
+
+  auth:
+    name: Servicio de autenticación
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: auth_service
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: auth_service/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Comprobar que no faltan migraciones
+        run: python manage.py makemigrations --check --dry-run
+        env:
+          DEBUG: 'True'
+      - name: Pruebas
+        run: python manage.py test --parallel
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Estilo (ESLint)
+        run: npm run lint
+      - name: Rutas por rol
+        run: npm run check:roles
+      - name: Pruebas
+        run: npm test
+      - name: Compilar
+        run: npm run build
+
+  e2e:
+    name: Extremo a extremo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            auth_service/requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r requirements.txt -r auth_service/requirements.txt
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Pruebas de aceptación
+        run: npm run test:e2e
+        working-directory: frontend
+        env:
+          E2E_PYTHON: python
+      - name: Guardar el reporte si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-e2e
+          path: |
+            frontend/e2e/.tmp/reporte
+            frontend/e2e/.tmp/resultados
+          include-hidden-files: true
+          retention-days: 7
