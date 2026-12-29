@@ -43,9 +43,9 @@ class ProyectoTestCase(TestCase):
 		self.carrera = Carrera.objects.create(
 			codigo='TEST', nombre='Carrera Test', facultad='Facultad Test'
 		)
-		self.user = User.objects.create_user(username='coord', password='CoordPass123!')
+		self.user = User.objects.create_user(username='docente', password='DocentePass123!')
 		self.perfil = Usuario.objects.create(
-			user=self.user, codigo='CRD-001', rol=RolUsuario.COORDINADOR, carrera=self.carrera
+			user=self.user, codigo='DOC-001', rol=RolUsuario.DOCENTE, carrera=self.carrera
 		)
 		self.token = token_para(self.perfil)
 		self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token}')
@@ -115,9 +115,9 @@ class SeguimientoTestCase(TestCase):
 		self.carrera = Carrera.objects.create(
 			codigo='TEST', nombre='Carrera Test', facultad='Facultad Test'
 		)
-		self.user = User.objects.create_user(username='coord', password='CoordPass123!')
+		self.user = User.objects.create_user(username='docente', password='DocentePass123!')
 		self.perfil = Usuario.objects.create(
-			user=self.user, codigo='CRD-099', rol=RolUsuario.COORDINADOR, carrera=self.carrera
+			user=self.user, codigo='DOC-099', rol=RolUsuario.DOCENTE, carrera=self.carrera
 		)
 		self.token = token_para(self.perfil)
 		self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token}')
@@ -180,7 +180,7 @@ class ReportesTestCase(TestCase):
 		self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token}')
 
 	def test_dashboard(self):
-		response = self.client.get('/api/v1/dashboard/')
+		response = self.client.get('/api/v1/reportes/dashboard/')
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
 		self.assertTrue(response.data['success'])
 		self.assertIn('resumen', response.data['data'])

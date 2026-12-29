@@ -316,7 +316,7 @@ npx playwright install chromium    # solo la primera vez
 npm run test:e2e
 ```
 
-Ejecute cada bloque desde la raíz del repositorio. Los resultados y los errores conocidos del módulo 1 están en el [informe de pruebas](docs/pruebas/m1-informe-pruebas.md).
+Ejecute cada bloque desde la raíz del repositorio. GitHub Actions ejecuta todas estas pruebas en cada pull request hacia `main` ([flujo de trabajo](.github/workflows/pruebas.yml)). Los resultados y los errores conocidos del módulo 1 están en el [informe de pruebas](docs/pruebas/m1-informe-pruebas.md).
 
 ## Despliegue
 
@@ -377,7 +377,7 @@ Las tareas técnicas abiertas están en [Pendientes](docs/pendientes.md) y los c
 
 1. Cree una rama con el prefijo `feature/` o `fix/`.
 2. Escriba los commits con el formato [Conventional Commits](https://www.conventionalcommits.org/es/), por ejemplo `feat(iot): agregar filtro por fecha`.
-3. Ejecute las pruebas y abra un pull request.
+3. Ejecute las pruebas y abra un pull request hacia `main`. GitHub Actions repite las pruebas en cada pull request.
 
 Lea la [guía de contribución](CONTRIBUTING.md) y el [código de conducta](CODE_OF_CONDUCT.md). Para informar una vulnerabilidad, siga la [política de seguridad](SECURITY.md) y no abra un issue público.
 

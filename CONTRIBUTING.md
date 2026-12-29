@@ -21,16 +21,34 @@ Gracias por tu interes en contribuir al Sistema de Gestion de Proyectos de Vincu
 ## Proceso de Pull Request
 
 1. Haz fork del repositorio
-2. Crea una rama desde `develop`:
+2. Crea una rama corta desde `main`, una por tarea:
    ```bash
-   git checkout develop
+   git checkout main
    git pull
    git checkout -b feature/nombre-funcionalidad
    ```
 3. Desarrolla tu cambio siguiendo los estandares del proyecto
 4. Realiza commits con el formato Conventional Commits
-5. Push a tu fork y crea un PR hacia `develop`
-6. Espera la revision y feedback del equipo
+5. Ejecuta las pruebas en local (ver la seccion siguiente)
+6. Push de tu rama y crea un PR hacia `main`
+7. Espera a que las pruebas automaticas terminen en verde y a que un companero apruebe
+8. Une el PR y borra la rama
+
+## Pruebas
+
+GitHub Actions ejecuta estas comprobaciones en cada PR hacia `main`
+(`.github/workflows/pruebas.yml`). Para correrlas antes en local, desde la raiz:
+
+```bash
+python manage.py test                                              # API principal
+cd auth_service && python manage.py test                           # auth-service
+cd frontend && npm run lint && npm test && npm run build           # Frontend
+cd frontend && npm run test:e2e                                    # Extremo a extremo
+```
+
+Una prueba marcada como fallo esperado (`@expectedFailure`, `it.fails` o `test.fail`)
+describe un bug conocido. Al corregir el bug, quita la marca en el mismo PR: si no,
+la prueba pasa sin que se espere y la suite falla.
 
 ## Formato de Commits
 
@@ -71,10 +89,11 @@ test(proyectos): agregar tests de validacion de proyecto
 
 ## Branching Strategy
 
-- `main`: Produccion estable
-- `develop`: Integracion de cambios
+- `main`: Codigo completo y estable; todo entra por PR
 - `feature/*`: Nuevas funcionalidades
 - `fix/*`: Correccion de bugs
+- `docs/*`, `test/*`, `ci/*`: Documentacion, pruebas y automatizacion
+- `feature/modulo-autenticacion`: Rama de despliegue actual (Render y Vercel). No la borres
 
 ## Preguntas?
 
