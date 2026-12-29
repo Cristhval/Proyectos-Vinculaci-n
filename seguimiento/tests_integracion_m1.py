@@ -81,7 +81,6 @@ class HU15RegistroAvancesTests(BaseSeguimiento):
 		respuesta = self.registrar_avance(dificultades='Llovió toda la semana.', acciones_correctivas='')
 		self.assertEqual(respuesta.status_code, 400)
 
-	@expectedFailure  # BUG-14: un estudiante registra avances en actividades de proyectos ajenos.
 	def test_it_15_5_estudiante_solo_registra_en_sus_actividades_403(self):
 		self.assertIn(self.registrar_avance(actividad=self.actividad_ajena).status_code, (400, 403))
 
@@ -123,7 +122,6 @@ class HU16AprobacionAvancesTests(BaseSeguimiento):
 		avance = self.avance_pendiente()
 		self.assertEqual(self.como(self.docente).post(f'{API}/avances/{avance.pk}/rechazar/', {'motivo': 'Mal'}, format='json').status_code, 400)
 
-	@expectedFailure  # BUG-16: el estudiante aprueba su propio avance.
 	def test_it_16_5_estudiante_no_aprueba_avances_403(self):
 		avance = self.avance_pendiente()
 		self.assertEqual(self.como(self.estudiante).post(f'{API}/avances/{avance.pk}/aprobar/').status_code, 403)
@@ -170,7 +168,6 @@ class HU17EvidenciasTests(BaseSeguimiento):
 	def test_it_17_3_tipo_invalido_400(self):
 		self.assertEqual(self.subir(tipo='AUDIO').status_code, 400)
 
-	@expectedFailure  # BUG-18: la API acepta archivos de más de 10 MB.
 	def test_it_17_4_archivo_de_mas_de_10_mb_400(self):
 		grande = SimpleUploadedFile('grande.pdf', b'0' * (10 * 1024 * 1024 + 1), content_type='application/pdf')
 		self.assertEqual(self.subir(archivo=grande, tipo='DOCUMENTO').status_code, 400)
@@ -180,12 +177,10 @@ class HU17EvidenciasTests(BaseSeguimiento):
 		self.assertEqual(self.como(self.admin).delete(f'{API}/evidencias/{evidencia_id}/').status_code, 204)
 		self.assertTrue(Auditoria.objects.filter(accion=TipoAccion.ELIMINAR, entidad='Evidencia', entidad_id=evidencia_id).exists())
 
-	@expectedFailure  # BUG-19: el autor no puede eliminar su evidencia (la evidencia no guarda autor).
 	def test_it_17_6_el_autor_elimina_su_evidencia(self):
 		evidencia_id = self.subir().data['id']
 		self.assertEqual(self.como(self.estudiante).delete(f'{API}/evidencias/{evidencia_id}/').status_code, 204)
 
-	@expectedFailure  # BUG-19: un coordinador que no es autor ni admin sí puede eliminarla.
 	def test_it_17_7_quien_no_es_autor_ni_admin_no_elimina_403(self):
 		evidencia_id = self.subir().data['id']
 		self.assertEqual(self.como(self.coordinador).delete(f'{API}/evidencias/{evidencia_id}/').status_code, 403)

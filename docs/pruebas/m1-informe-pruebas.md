@@ -9,6 +9,14 @@
 | **Fecha** | 29 de noviembre de 2026 |
 | **Rama** | `test/m1-integracion-aceptacion` (sale de `feature/modulo-autenticacion`, la única rama con HU-18) |
 
+> **Actualización del 29/12/2026.** Las secciones siguientes conservan el resultado del 29/11/2026.
+> Desde entonces se corrigieron BUG-01 a BUG-06, BUG-09, BUG-12, BUG-14, BUG-16, BUG-18 y BUG-19, y se
+> quitó la marca de fallo esperado de sus 13 pruebas. También se actualizaron las cinco pruebas de
+> OBS-01 (ahora las ejecuta un Docente y usan `/api/v1/reportes/dashboard/`) y se agregó la
+> configuración de ESLint de OBS-05.
+> API principal: 195 pruebas, 186 pasan y 9 son fallo esperado (BUG-07, 08, 10, 11, 13, 15 y 17).
+> BUG-20 y BUG-21 siguen abiertos en el frontend.
+
 ## 1. Alcance
 
 Se probaron las historias del Módulo 1 que entran en el hito H3: consulta, creación, detalle, edición y

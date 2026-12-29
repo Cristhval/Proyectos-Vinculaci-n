@@ -67,7 +67,7 @@ export function resumenACSV(filas: FilaResumen[], variables: MetaVariable[]): st
 
 /** Dispara la descarga del CSV en el navegador (BOM para que Excel lea las tildes). */
 export function descargarCSV(nombreArchivo: string, contenido: string): void {
-  const blob = new Blob([`﻿${contenido}`], { type: 'text/csv;charset=utf-8;' })
+  const blob = new Blob([`\uFEFF${contenido}`], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const enlace = document.createElement('a')
   enlace.href = url

@@ -103,7 +103,6 @@ class HU09CreacionProyectoTests(BaseM1):
 	def test_it_09_5_tipo_invalido_400(self):
 		self.assertEqual(self.crear(self.docente, tipo='NO_EXISTE').status_code, 400)
 
-	@expectedFailure  # BUG-03: el docente puede crear un proyecto a nombre de otro docente.
 	def test_it_09_6_docente_no_crea_proyectos_a_nombre_de_otro(self):
 		respuesta = self.crear(self.docente, responsable_id=self.otro_docente.pk)
 		self.assertIn(respuesta.status_code, (400, 403))
@@ -152,16 +151,13 @@ class HU11EdicionProyectoTests(BaseM1):
 		self.proyecto.refresh_from_db()
 		self.assertEqual(self.proyecto.titulo, 'Huertos urbanos')
 
-	@expectedFailure  # BUG-02: el Directivo puede editar cualquier proyecto.
 	def test_it_11_4_directivo_no_edita_proyectos_ajenos(self):
 		self.assertIn(self.editar(self.directivo).status_code, (403, 404))
 
-	@expectedFailure  # BUG-04: un proyecto En revisión (o posterior) se sigue pudiendo editar.
 	def test_it_11_5_proyecto_en_revision_no_se_edita(self):
 		Proyecto.objects.filter(pk=self.proyecto.pk).update(estado=EstadoProyecto.EN_REVISION)
 		self.assertIn(self.editar(self.docente).status_code, (400, 403))
 
-	@expectedFailure  # BUG-01: el responsable se aprueba solo enviando "estado" en el PATCH.
 	def test_it_11_6_el_estado_no_se_cambia_por_patch(self):
 		self.editar(self.docente, estado=EstadoProyecto.APROBADO)
 		self.proyecto.refresh_from_db()
@@ -225,7 +221,6 @@ class HU12FlujoEstadosTests(BaseM1):
 		self.assertEqual(self.accion(self.coordinador, 'aprobar').status_code, 400)
 		self.assertEqual(self.estado(), EstadoProyecto.BORRADOR)
 
-	@expectedFailure  # BUG-05: cualquier usuario que ve el proyecto puede aprobarlo (incluido su responsable).
 	def test_it_12_5_solo_coordinacion_aprueba_responsable_y_estudiante_403(self):
 		Proyecto.objects.filter(pk=self.proyecto.pk).update(estado=EstadoProyecto.EN_REVISION)
 		for perfil in (self.docente, self.estudiante):
@@ -249,7 +244,6 @@ class HU12FlujoEstadosTests(BaseM1):
 		otro = self.crear_proyecto(codigo='PV-CAN', titulo='Cancelable')
 		self.assertEqual(self.accion(self.admin, 'cancelar', otro).status_code, 200)
 
-	@expectedFailure  # BUG-06: el responsable (y el coordinador) también pueden cerrar o cancelar.
 	def test_it_12_8_solo_admin_cierra_o_cancela(self):
 		Proyecto.objects.filter(pk=self.proyecto.pk).update(estado=EstadoProyecto.FINALIZADO)
 		for perfil in (self.docente, self.coordinador):
@@ -325,7 +319,6 @@ class HU14ActividadesTests(BaseM1):
 		self.assertEqual(respuesta.status_code, 200)
 		self.assertEqual(Actividad.objects.get(pk=actividad_id).estado, EstadoActividad.EN_PROCESO)
 
-	@expectedFailure  # BUG-09: cualquier docente crea actividades en proyectos que no son suyos.
 	def test_it_14_5_otro_docente_no_crea_actividades_en_proyecto_ajeno(self):
 		self.assertIn(self.crear_actividad(self.otro_docente).status_code, (403, 404))
 
@@ -456,7 +449,6 @@ class HU24AuditoriaTests(BaseM1):
 		manana = (date.today() + timedelta(days=1)).isoformat()
 		self.assertEqual(len(self.resultados(self.client.get(self.URL, {'fecha_desde': manana}))), 0)
 
-	@expectedFailure  # BUG-12: cualquier usuario autenticado lee toda la auditoría (incluidas las IP).
 	def test_it_24_3_solo_el_administrador_accede_403(self):
 		for perfil in (self.estudiante, self.docente, self.coordinador, self.directivo):
 			self.assertEqual(self.como(perfil).get(self.URL).status_code, 403, perfil.rol)
