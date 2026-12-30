@@ -10,6 +10,8 @@ Es un proyecto Django aparte, con su propia base de datos, que:
 - permite **recuperar la contraseña** con un enlace de un solo uso que vence en 30 minutos;
 - registra todos los intentos de acceso (auditoría).
 
+Con `AUTH_PROVEEDOR=firebase`, las contraseñas y los tokens pasan a **Firebase Authentication** y este servicio conserva las solicitudes, los roles y la auditoría. Activación y pruebas: [`docs/arquitectura/acceso-firebase.md`](../docs/arquitectura/acceso-firebase.md).
+
 Arquitectura, flujos y patrones de diseño: [`docs/arquitectura/modulo-acceso.md`](../docs/arquitectura/modulo-acceso.md).
 
 ## Correr en local
