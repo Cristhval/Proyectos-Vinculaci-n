@@ -34,6 +34,11 @@ export interface LoginResponse {
   user: CuentaAuth
 }
 
+/** Respuesta de auth-service que abre o actualiza una sesión; los campos dependen del proveedor. */
+export interface SesionServidor extends Partial<LoginResponse> {
+  firebase_token?: string
+}
+
 export interface ApiResult<T> {
   success: boolean
   message: string

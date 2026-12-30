@@ -8,3 +8,4 @@ requests>=2.32,<3
 gunicorn>=23,<24
 psycopg2-binary>=2.9,<3
 whitenoise>=6.7,<7
+firebase-admin>=7.8,<8

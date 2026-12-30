@@ -1,11 +1,13 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { authApi, mensajeDeError } from '@/api/auth'
+import { mensajeDeError } from '@/api/auth'
 import { usuariosApi } from '@/api/usuarios'
 import { useShallow } from 'zustand/react/shallow'
 import { useAuthStore } from '@/store/authStore'
-import type { LoginRequest, LoginResponse } from '@/types/auth'
+import type { LoginRequest } from '@/types/auth'
+import { proveedorSesion } from '@/lib/sesion'
+import type { TokensSesion } from '@/lib/sesion/tipos'
 import { DASHBOARD_BY_ROLE } from '@/lib/roles'
 import { reintentar, esErrorDeArranque } from '@/lib/reintentar'
 
@@ -20,18 +22,20 @@ export function useAuth() {
   )
 
   /**
-   * Guarda los tokens de auth-service y carga el perfil académico desde la API principal
+   * Guarda los tokens del proveedor de sesión y carga el perfil académico desde la API principal
    * (que en ese mismo momento sincroniza su copia local del usuario).
    */
-  const loginConTokens = useCallback(async (payload: LoginResponse) => {
-    setTokens(payload.access, payload.refresh)
+  const loginConTokens = useCallback(async (tokens: TokensSesion) => {
+    setTokens(tokens.access, tokens.refresh)
     try {
-      const { data } = await usuariosApi.me()
+      // La API puede estar despertando (Render): con Firebase es el primer servicio propio que se llama.
+      const { data } = await reintentar(() => usuariosApi.me(), { reintentable: esErrorDeArranque })
       setUser(data.data)
-      const nombre = data.data.user_first_name || payload.user.first_name || payload.user.username
+      const nombre = data.data.user_first_name || data.data.user_username
       toast.success(`Bienvenido/a, ${nombre}`)
       navigate(DASHBOARD_BY_ROLE[data.data.rol] || '/estudiante/dashboard', { replace: true })
     } catch (err) {
+      await proveedorSesion().cerrar().catch(() => undefined)
       clearAuth()
       throw new Error(mensajeDeError(err, 'No se pudo cargar tu perfil. Verifica que la API principal esté en línea.'))
     }
@@ -40,13 +44,7 @@ export function useAuth() {
   /** Devuelve null si entra; si falla, el mensaje para mostrar en el formulario. */
   const login = useCallback(async (credentials: LoginRequest): Promise<string | null> => {
     try {
-      // auth-service puede estar dormido (Render): se reintenta solo ante fallo
-      // de red, timeout o 5xx de gateway (502/503/504). No se reintenta un 500
-      // (el captcha podría haberse consumido) ni un 4xx (credenciales, 429).
-      const { data } = await reintentar(() => authApi.login(credentials), {
-        reintentable: esErrorDeArranque,
-      })
-      await loginConTokens(data.data)
+      await loginConTokens(await proveedorSesion().iniciar(credentials))
       return null
     } catch (err) {
       if (err instanceof Error && !('response' in err)) return err.message
@@ -55,14 +53,8 @@ export function useAuth() {
   }, [loginConTokens])
 
   const logout = useCallback(async () => {
-    const refresh = useAuthStore.getState().refreshToken
-    if (refresh) {
-      try {
-        await authApi.logout(refresh)
-      } catch {
-        // si auth-service no responde, igual se cierra la sesión local
-      }
-    }
+    // Si el proveedor no responde, igual se cierra la sesión local.
+    await proveedorSesion().cerrar().catch(() => undefined)
     clearAuth()
     navigate('/login')
     toast.success('Sesión cerrada correctamente')

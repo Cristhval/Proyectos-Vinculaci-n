@@ -159,8 +159,18 @@ REST_FRAMEWORK = {
 	},
 }
 
-# --- Autenticación delegada a auth-service ---------------------------------
-# La API principal NO emite tokens: solo los valida con la clave pública RSA de auth-service.
+# --- Autenticación delegada -------------------------------------------------
+# La API principal NO emite tokens: solo valida los del proveedor de identidad.
+#   propio   -> auth-service, con su clave pública RSA (AUTH_PUBLIC_KEY)
+#   firebase -> Firebase Authentication, con las claves públicas de Google
+AUTH_PROVEEDOR = env('AUTH_PROVEEDOR', default='propio')
+if AUTH_PROVEEDOR not in ('propio', 'firebase'):
+	raise RuntimeError('AUTH_PROVEEDOR debe ser "propio" o "firebase".')
+FIREBASE_PROJECT_ID = env('FIREBASE_PROJECT_ID', default='')
+if AUTH_PROVEEDOR == 'firebase' and not FIREBASE_PROJECT_ID:
+	raise RuntimeError('FIREBASE_PROJECT_ID es obligatorio cuando AUTH_PROVEEDOR=firebase.')
+# Solo para desarrollo: se ignora con DEBUG=False (usuarios/tokens.py).
+FIREBASE_AUTH_EMULATOR_HOST = env('FIREBASE_AUTH_EMULATOR_HOST', default='')
 AUTH_PUBLIC_KEY = env('AUTH_PUBLIC_KEY', default='').replace('\\n', '\n').strip()
 
 SIMPLE_JWT = {

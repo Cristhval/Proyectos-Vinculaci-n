@@ -1,14 +1,13 @@
-"""Autenticación de la API principal con tokens emitidos por auth-service.
+"""Autenticación de la API principal con tokens del proveedor de identidad.
 
-La API principal no conoce contraseñas: valida la firma RS256 con la clave pública de auth-service,
-verifica emisor y audiencia, y sincroniza la copia local del usuario con los datos del token.
+La API principal no conoce contraseñas: comprueba el token (ver ``usuarios/tokens.py``) y
+sincroniza la copia local del usuario con los datos que trae.
 """
-import jwt
-from django.conf import settings
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed
 
 from .sincronizacion import SincronizadorUsuario
+from .tokens import FabricaValidadores
 
 
 class AuthServiceJWTAuthentication(BaseAuthentication):
@@ -23,27 +22,8 @@ class AuthServiceJWTAuthentication(BaseAuthentication):
 			return None
 		if len(partes) != 2:
 			raise AuthenticationFailed('Encabezado Authorization inválido.')
-		claims = self.validar(partes[1].decode())
+		claims = FabricaValidadores.obtener().validar(partes[1].decode('latin-1'))
 		usuario = SincronizadorUsuario.desde_claims(claims)
 		if not usuario.is_active or not usuario.perfil.activo:
 			raise AuthenticationFailed('Usuario inactivo.')
 		return usuario, claims
-
-	@staticmethod
-	def validar(token):
-		config = settings.SIMPLE_JWT
-		if not config.get('VERIFYING_KEY'):
-			raise AuthenticationFailed('El servidor no tiene configurada la clave pública de auth-service (AUTH_PUBLIC_KEY).')
-		try:
-			claims = jwt.decode(
-				token, config['VERIFYING_KEY'], algorithms=['RS256'],
-				audience=config['AUDIENCE'], issuer=config['ISSUER'],
-				options={'require': ['exp', 'sub', 'iss', 'aud']},
-			)
-		except jwt.ExpiredSignatureError:
-			raise AuthenticationFailed('La sesión expiró.', code='token_expired')
-		except jwt.InvalidTokenError:
-			raise AuthenticationFailed('Token inválido.', code='token_not_valid')
-		if claims.get('token_type') != 'access':
-			raise AuthenticationFailed('Se requiere un token de acceso.', code='token_not_valid')
-		return claims

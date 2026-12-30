@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { useAuthStore } from '@/store/authStore'
 import { API_BASE } from '@/config/api'
-import { authApi } from './auth'
+import { proveedorSesion } from '@/lib/sesion'
 
 const client = axios.create({
   baseURL: API_BASE,
@@ -19,18 +19,17 @@ client.interceptors.request.use((config) => {
 })
 
 /**
- * auth-service rota el refresh token en cada renovación: si varias peticiones reciben 401 a la vez,
- * todas deben esperar la MISMA renovación (con el token viejo solo se puede renovar una vez).
+ * Si varias peticiones reciben 401 a la vez, todas deben esperar la MISMA renovación:
+ * auth-service rota el refresh token y con el viejo solo se puede renovar una vez.
  */
 let renovacionEnCurso: Promise<string> | null = null
 
 function renovarAcceso(): Promise<string> {
   if (!renovacionEnCurso) {
-    const refreshToken = useAuthStore.getState().refreshToken
-    renovacionEnCurso = (refreshToken ? authApi.refresh(refreshToken) : Promise.reject(new Error('sin refresh')))
-      .then(({ data }) => {
-        useAuthStore.getState().setTokens(data.data.access, data.data.refresh)
-        return data.data.access
+    renovacionEnCurso = proveedorSesion().renovar()
+      .then(({ access, refresh }) => {
+        useAuthStore.getState().setTokens(access, refresh)
+        return access
       })
       .finally(() => {
         renovacionEnCurso = null
@@ -50,6 +49,7 @@ client.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${access}`
         return client(originalRequest)
       } catch {
+        await proveedorSesion().cerrar().catch(() => undefined)
         useAuthStore.getState().logout()
         window.location.href = '/login'
       }
