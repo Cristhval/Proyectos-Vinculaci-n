@@ -52,6 +52,13 @@ def datos_validos(serializer_class, request):
 	return serializer.validated_data
 
 
+class ManejoAuthError:
+	def handle_exception(self, exc):
+		if isinstance(exc, AuthError):
+			return respuesta_error(exc)
+		return super().handle_exception(exc)
+
+
 class VistaPublica(APIView):
 	authentication_classes = []
 	permission_classes = [AllowAny]
@@ -132,6 +139,14 @@ class LogoutView(VistaPublica):
 		return api_response(True, 'Sesión cerrada.')
 
 
+class SesionView(ManejoAuthError, APIView):
+	"""POST: el frontend avisa que inició sesión en Firebase, para la auditoría de accesos."""
+	def post(self, request):
+		if isinstance(request.auth, dict):
+			AuthFacade.registrar_sesion(request.user, request.auth, ip_cliente(request))
+		return api_response(True, 'Acceso registrado.')
+
+
 class MeView(APIView):
 	def get(self, request):
 		return api_response(True, 'Cuenta actual.', EmisorTokens.datos_usuario(request.user))
@@ -149,13 +164,6 @@ class Paginacion(PageNumberPagination):
 			'previous': self.get_previous_link(),
 			'results': data,
 		})
-
-
-class ManejoAuthError:
-	def handle_exception(self, exc):
-		if isinstance(exc, AuthError):
-			return respuesta_error(exc)
-		return super().handle_exception(exc)
 
 
 class MiDocumentoView(ManejoAuthError, APIView):

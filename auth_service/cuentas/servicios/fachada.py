@@ -6,7 +6,7 @@ import logging
 import re
 import secrets
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.db import transaction
 from django.db.models import Q
@@ -18,6 +18,7 @@ from cuentas.models import (
 	CodigoIntercambio, Cuenta, IdentidadSocial, MetodoAcceso, RegistroAcceso, Rol, normalizar_email,
 )
 from cuentas.servicios.captcha import obtener_verificador
+from cuentas.servicios.identidad import obtener_directorio
 from cuentas.servicios.tokens import EmisorTokens
 
 MENSAJE_CREDENCIALES = 'Usuario o contraseña incorrectos.'
@@ -85,6 +86,7 @@ class AuthFacade:
 
 	@classmethod
 	def login(cls, identificador, password, captcha_token, ip=None):
+		obtener_directorio().exigir_sesiones_propias()
 		cls.verificar_captcha(captcha_token, ip)
 		cuenta = cls.buscar_cuenta(identificador)
 		if not cuenta or not cuenta.check_password(password or ''):
@@ -165,16 +167,17 @@ class AuthFacade:
 		cuenta.documento_identidad = cedula
 		cuenta.save(update_fields=['documento_identidad'])
 		# Tokens nuevos: llevan la cédula y la API principal reemplaza el código PEND- al instante.
-		return EmisorTokens.emitir(cuenta)
+		return obtener_directorio().renovar_datos(cuenta)
 
 	@classmethod
-	def crear_cuenta(cls, datos, rol=Rol.ESTUDIANTE):
+	@transaction.atomic
+	def crear_cuenta(cls, datos, rol=Rol.ESTUDIANTE, **estado):
 		cls.validar_datos_cuenta(datos)
 		campos = {k: datos.get(k, '') for k in ('first_name', 'last_name', 'documento_identidad')}
 		username = datos.get('username') or cls.username_desde_email(datos['email'])
-		return Cuenta.objects.create_user(
-			username=username, email=datos['email'], password=datos['password'], rol=rol, **campos,
-		)
+		cuenta = Cuenta.objects.create_user(username=username, email=datos['email'], rol=rol, **campos, **estado)
+		obtener_directorio().fijar_contrasena(cuenta, datos['password'])
+		return cuenta
 
 	@classmethod
 	@transaction.atomic
@@ -194,6 +197,7 @@ class AuthFacade:
 
 	@staticmethod
 	def refrescar(refresh):
+		obtener_directorio().exigir_sesiones_propias()
 		try:
 			token = RefreshToken(refresh)
 			cuenta = Cuenta.objects.get(pk=token['sub'])
@@ -214,6 +218,7 @@ class AuthFacade:
 			pass
 
 	@classmethod
+	@transaction.atomic
 	def editar_cuenta(cls, cuenta, datos):
 		cls.validar_datos_cuenta(datos, instancia=cuenta)
 		for campo, valor in datos.items():
@@ -224,19 +229,26 @@ class AuthFacade:
 		return cuenta
 
 	@classmethod
+	@transaction.atomic
 	def fijar_contrasena(cls, cuenta, password, password2):
 		if password != password2:
 			raise AuthError('datos_invalidos', 'Las contraseñas no coinciden.', 400, {'password2': ['Las contraseñas no coinciden.']})
 		cls.validar_datos_cuenta({'password': password}, instancia=cuenta)
-		cuenta.set_password(password)
-		cuenta.save(update_fields=['password'])
+		obtener_directorio().fijar_contrasena(cuenta, password)
 		cls.revocar_sesiones(cuenta)
 
 	@staticmethod
 	def revocar_sesiones(cuenta):
-		from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
-		for token in OutstandingToken.objects.filter(user=cuenta):
-			BlacklistedToken.objects.get_or_create(token=token)
+		obtener_directorio().revocar_sesiones(cuenta)
+
+	@classmethod
+	def registrar_sesion(cls, cuenta, claims, ip=None):
+		"""Anota en la auditoría un inicio de sesión hecho en Firebase, una vez por inicio."""
+		if claims.get('firebase', {}).get('sign_in_provider') != 'password':
+			return  # el acceso social ya lo registró resolver_social
+		inicio = datetime.fromtimestamp(claims['auth_time'], tz=dt_timezone.utc)
+		if not cuenta.accesos.filter(exito=True, fecha__gte=inicio).exists():
+			cls.registrar_acceso(cuenta, cuenta.email, MetodoAcceso.PASSWORD, True, ip)
 
 	@classmethod
 	def resolver_social(cls, proveedor, identidad, ip=None):
@@ -273,4 +285,4 @@ class AuthFacade:
 				raise AuthError('codigo_invalido', 'El código de acceso no es válido o ya expiró. Inicia sesión otra vez.', 400)
 			registro.usado = True
 			registro.save(update_fields=['usado'])
-		return EmisorTokens.emitir(registro.cuenta)
+		return obtener_directorio().abrir_sesion(registro.cuenta)

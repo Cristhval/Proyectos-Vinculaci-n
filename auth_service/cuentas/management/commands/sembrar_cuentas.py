@@ -2,6 +2,7 @@ import environ
 from django.core.management.base import BaseCommand
 
 from cuentas.models import Cuenta, Rol
+from cuentas.servicios.identidad import obtener_directorio
 
 env = environ.Env()
 CONTRASENA_POR_DEFECTO = 'Vinculacion.2026'
@@ -24,8 +25,9 @@ class Command(BaseCommand):
 			if Cuenta.objects.filter(username=username).exists() or Cuenta.objects.por_email(email):
 				self.stdout.write(f'  = {username} ya existe')
 				continue
-			Cuenta.objects.create_user(
-				username=username, email=email, password=password, rol=rol,
+			cuenta = Cuenta.objects.create_user(
+				username=username, email=email, rol=rol,
 				first_name=nombre, last_name=apellido, is_staff=rol == Rol.ADMIN, is_superuser=rol == Rol.ADMIN,
 			)
+			obtener_directorio().fijar_contrasena(cuenta, password)
 			self.stdout.write(self.style.SUCCESS(f'  + {username} ({rol}) <{email}>'))

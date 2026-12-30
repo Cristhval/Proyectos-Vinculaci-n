@@ -25,6 +25,7 @@ urlpatterns = router.urls + [
 	path('verificar-email/reenviar/', views.ReenviarVerificacionView.as_view(), name='reenviar_verificar_email'),
 	path('refresh/', views.RefreshView.as_view(), name='refresh'),
 	path('logout/', views.LogoutView.as_view(), name='logout'),
+	path('sesion/', views.SesionView.as_view(), name='sesion'),
 	path('me/', views.MeView.as_view(), name='me'),
 	path('me/documento/', views.MiDocumentoView.as_view(), name='me_documento'),
 ]

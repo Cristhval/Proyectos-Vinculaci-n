@@ -30,6 +30,11 @@ services:
         value: vinculacion-auth
       - key: AUTH_AUDIENCE
         value: vinculacion-api
+      # propio | firebase (docs/arquitectura/acceso-firebase.md)
+      - key: AUTH_PROVEEDOR
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
 
   # Módulo de acceso independiente: login, roles, reCAPTCHA, Google/GitHub/Facebook, recuperación
   - type: web
@@ -37,7 +42,7 @@ services:
     runtime: python
     plan: free
     rootDir: auth_service
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py sembrar_cuentas
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py sembrar_cuentas && python manage.py exportar_firebase
     startCommand: gunicorn auth_project.wsgi:application --bind 0.0.0.0:$PORT
     healthCheckPath: /salud/
     envVars:
@@ -62,6 +67,13 @@ services:
       - key: JWT_PRIVATE_KEY
         sync: false
       - key: JWT_PUBLIC_KEY
+        sync: false
+      - key: AUTH_PROVEEDOR
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      # JSON de la clave de servicio de Firebase: secreto, solo aquí
+      - key: FIREBASE_SERVICE_ACCOUNT
         sync: false
       - key: RECAPTCHA_SECRET_KEY
         sync: false

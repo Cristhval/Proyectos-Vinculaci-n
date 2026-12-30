@@ -112,6 +112,25 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_SECURE = not DEBUG
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+# --- Proveedor de identidad ----------------------------------------------------
+#   propio   -> este servicio guarda las contraseñas y firma los tokens
+#   firebase -> Firebase Authentication; aquí quedan solicitudes, roles y auditoría
+AUTH_PROVEEDOR = env('AUTH_PROVEEDOR', default='propio') if not TESTING else 'propio'
+if AUTH_PROVEEDOR not in ('propio', 'firebase'):
+	raise RuntimeError('AUTH_PROVEEDOR debe ser "propio" o "firebase".')
+FIREBASE_PROJECT_ID = env('FIREBASE_PROJECT_ID', default='')
+# JSON completo de la clave de servicio. Es un SECRETO: solo como variable de entorno.
+FIREBASE_SERVICE_ACCOUNT = env('FIREBASE_SERVICE_ACCOUNT', default='')
+# El SDK acepta tokens sin firma si existe esta variable: solo se permite en desarrollo.
+FIREBASE_AUTH_EMULATOR_HOST = env('FIREBASE_AUTH_EMULATOR_HOST', default='')
+if FIREBASE_AUTH_EMULATOR_HOST and not (DEBUG or TESTING):
+	raise RuntimeError('FIREBASE_AUTH_EMULATOR_HOST solo se puede usar con DEBUG=True.')
+if AUTH_PROVEEDOR == 'firebase':
+	if not FIREBASE_PROJECT_ID:
+		raise RuntimeError('FIREBASE_PROJECT_ID es obligatorio cuando AUTH_PROVEEDOR=firebase.')
+	if not FIREBASE_SERVICE_ACCOUNT and not FIREBASE_AUTH_EMULATOR_HOST:
+		raise RuntimeError('FIREBASE_SERVICE_ACCOUNT es obligatorio cuando AUTH_PROVEEDOR=firebase.')
+
 # --- Claves RSA para firmar los JWT ------------------------------------------
 def _pem(nombre):
 	valor = env(nombre, default='')
@@ -122,7 +141,7 @@ JWT_PRIVATE_KEY = _pem('JWT_PRIVATE_KEY')
 JWT_PUBLIC_KEY = _pem('JWT_PUBLIC_KEY')
 
 if not JWT_PRIVATE_KEY or not JWT_PUBLIC_KEY:
-	if not (DEBUG or TESTING):
+	if AUTH_PROVEEDOR == 'propio' and not (DEBUG or TESTING):
 		raise RuntimeError('Faltan JWT_PRIVATE_KEY/JWT_PUBLIC_KEY. Genera un par con: python manage.py generar_claves')
 	from cryptography.hazmat.primitives import serialization
 	from cryptography.hazmat.primitives.asymmetric import rsa
@@ -134,7 +153,7 @@ if not JWT_PRIVATE_KEY or not JWT_PUBLIC_KEY:
 	JWT_PUBLIC_KEY = _clave.public_key().public_bytes(
 		serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
 	).decode()
-	if not TESTING:
+	if AUTH_PROVEEDOR == 'propio' and not TESTING:
 		logging.getLogger(__name__).warning('Claves JWT temporales generadas en memoria (solo desarrollo).')
 
 JWT_ISSUER = env('JWT_ISSUER', default='vinculacion-auth')
@@ -156,7 +175,7 @@ SIMPLE_JWT = {
 }
 
 REST_FRAMEWORK = {
-	'DEFAULT_AUTHENTICATION_CLASSES': ('rest_framework_simplejwt.authentication.JWTAuthentication',),
+	'DEFAULT_AUTHENTICATION_CLASSES': ('cuentas.autenticacion.AutenticacionCuenta',),
 	'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
 	'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
 	'PAGE_SIZE': 10,

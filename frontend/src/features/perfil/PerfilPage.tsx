@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import toast from 'react-hot-toast'
 import { Camera, CheckCircle2, Loader2, Lock, Trash2 } from 'lucide-react'
+import { proveedorSesion } from '@/lib/sesion'
 import { authApi } from '@/api/auth'
 import { carrerasApi, urlFoto, usuariosApi } from '@/api/usuarios'
 import { ROL_BADGE_STYLES, ROL_LABELS } from '@/lib/constants'
@@ -178,7 +179,8 @@ export default function PerfilPage() {
     setGuardandoCedula(true)
     try {
       const { data } = await authApi.registrarCedula(cedula.replace(/[\s-]/g, ''))
-      setTokens(data.data.access, data.data.refresh)
+      const tokens = await proveedorSesion().desdeServidor(data.data)
+      setTokens(tokens.access, tokens.refresh)
       const me = await usuariosApi.me()
       setUser(me.data.data)
       setCedula('')

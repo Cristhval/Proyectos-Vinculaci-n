@@ -70,11 +70,8 @@ class ServicioSolicitudes:
 		nombres, apellidos = cls._dividir_nombre(datos['nombre'])
 		cuenta = Cuenta.objects.create_user(
 			username=AuthFacade.username_desde_email(datos['email']), email=datos['email'], password=None,
-			rol=Rol.ESTUDIANTE, first_name=nombres, last_name=apellidos,
+			rol=Rol.ESTUDIANTE, first_name=nombres, last_name=apellidos, is_active=False, email_verificado=True,
 		)
-		cuenta.is_active = False
-		cuenta.email_verificado = True
-		cuenta.save(update_fields=['is_active', 'email_verificado'])
 		IdentidadSocial.objects.create(cuenta=cuenta, proveedor=datos['p'], uid_externo=datos['uid'])
 		solicitud = SolicitudAcceso.objects.create(cuenta=cuenta, rol_solicitado=rol_solicitado, motivo=(motivo or '').strip())
 		en_segundo_plano(ServicioNotificacionesSolicitud.notificar_creada, solicitud)
@@ -96,10 +93,7 @@ class ServicioSolicitudes:
 			if existente.email_verificado or not solicitud or solicitud.estado != EstadoSolicitud.PENDIENTE:
 				raise AuthError('correo_registrado', 'Ese correo ya tiene una solicitud o cuenta.', 409)
 			existente.delete()
-		cuenta = AuthFacade.crear_cuenta(datos, rol=Rol.ESTUDIANTE)
-		cuenta.email_verificado = False
-		cuenta.is_active = False
-		cuenta.save(update_fields=['email_verificado', 'is_active'])
+		cuenta = AuthFacade.crear_cuenta(datos, rol=Rol.ESTUDIANTE, is_active=False, email_verificado=False)
 		solicitud = SolicitudAcceso.objects.create(
 			cuenta=cuenta,
 			rol_solicitado=datos['rol_solicitado'],

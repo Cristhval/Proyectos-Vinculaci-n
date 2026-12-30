@@ -3,6 +3,8 @@
 Diseño completo: [`docs/superpowers/specs/2026-11-03-modulo-autenticacion-design.md`](../superpowers/specs/2026-11-03-modulo-autenticacion-design.md).
 Guía de instalación, credenciales y despliegue: [`auth_service/README.md`](../../auth_service/README.md).
 
+> Este documento describe el proveedor `propio`. Con `AUTH_PROVEEDOR=firebase` cambian el inicio de sesión y los tokens: ver [`acceso-firebase.md`](acceso-firebase.md).
+
 ## Componentes
 
 ```mermaid

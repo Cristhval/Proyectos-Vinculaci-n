@@ -15,6 +15,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from cuentas.models import Cuenta, Rol
+from cuentas.servicios.identidad import obtener_directorio
 
 ROLES = (
 	('e2e_admin', Rol.ADMIN, 'Admin'),
@@ -47,6 +48,6 @@ class Command(BaseCommand):
 			cuenta.rol = rol
 			cuenta.is_active = True
 			cuenta.email_verificado = True
-			cuenta.set_password(password)
 			cuenta.save()
+			obtener_directorio().fijar_contrasena(cuenta, password)
 			self.stdout.write(f'  {"+" if creada else "="} {username} ({rol})')
