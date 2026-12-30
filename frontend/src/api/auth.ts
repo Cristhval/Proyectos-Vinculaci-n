@@ -1,7 +1,7 @@
 import axios from 'axios'
 import authClient from './authClient'
 import { API, AUTH_BASE, type ProveedorSocial } from '@/config/api'
-import type { ApiResult, LoginRequest, LoginResponse, RegistroRequest } from '@/types/auth'
+import type { ApiResult, LoginRequest, LoginResponse, RegistroRequest, SesionServidor } from '@/types/auth'
 
 export const authApi = {
   login: (data: LoginRequest) =>
@@ -29,6 +29,10 @@ export const authApi = {
   logout: (refresh: string) =>
     authClient.post(API.AUTH.LOGOUT, { refresh }),
 
+  /** Anota en la auditoría un inicio de sesión hecho en Firebase. */
+  registrarSesion: (access: string) =>
+    axios.post(`${AUTH_BASE}${API.AUTH.SESION}`, null, { headers: { Authorization: `Bearer ${access}` }, timeout: 70000 }),
+
   proveedores: () =>
     authClient.get<ApiResult<string[]>>(API.AUTH.PROVEEDORES),
 
@@ -38,12 +42,12 @@ export const authApi = {
   enviarRegistroSocial: (pase: string, rol_solicitado: string, motivo: string) =>
     authClient.post<ApiResult<{ id: number }>>(API.AUTH.REGISTRO_SOCIAL, { pase, rol_solicitado, motivo }),
 
-  /** Registra la cédula propia (una sola vez). Devuelve tokens nuevos que ya la incluyen. */
+  /** Registra la cédula propia (una sola vez). La respuesta permite renovar la sesión con ese dato. */
   registrarCedula: (documento_identidad: string) =>
-    authClient.post<ApiResult<LoginResponse>>(API.AUTH.ME_DOCUMENTO, { documento_identidad }),
+    authClient.post<ApiResult<SesionServidor>>(API.AUTH.ME_DOCUMENTO, { documento_identidad }),
 
   canjear: (code: string) =>
-    authClient.post<ApiResult<LoginResponse>>(API.AUTH.CANJEAR, { code }),
+    authClient.post<ApiResult<SesionServidor>>(API.AUTH.CANJEAR, { code }),
 
   solicitarRecuperacion: (email: string, captcha_token: string) =>
     authClient.post<ApiResult<null>>(API.AUTH.SOLICITAR, { email, captcha_token }),

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { authApi } from '@/api/auth'
 import { useAuth } from '@/hooks/useAuth'
+import { proveedorSesion } from '@/lib/sesion'
 import { Spinner } from '@/components/ui'
 
 /** Destino del login social: canjea el código de un solo uso por la sesión. */
@@ -21,7 +22,8 @@ export default function AuthCallbackPage() {
       return
     }
     authApi.canjear(code)
-      .then(({ data }) => loginConTokens(data.data))
+      .then(({ data }) => proveedorSesion().desdeServidor(data.data))
+      .then(loginConTokens)
       .catch(() => navigate('/login?error=social_fallido', { replace: true }))
   }, [params, navigate, loginConTokens])
 

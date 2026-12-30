@@ -18,6 +18,7 @@ export const API = {
     REENVIAR_VERIFICAR_EMAIL: '/verificar-email/reenviar/',
     REFRESH: '/refresh/',
     LOGOUT: '/logout/',
+    SESION: '/sesion/',
     ME: '/me/',
     ME_DOCUMENTO: '/me/documento/',
     PROVEEDORES: '/social/proveedores/',

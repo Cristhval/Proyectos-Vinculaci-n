@@ -9,6 +9,7 @@ import BotonesSociales, { NOMBRE_PROVEEDOR } from './components/BotonesSociales'
 import CaptchaField from './components/CaptchaField'
 import PantallaAcceso from './components/PantallaAcceso'
 import { claseBotonPrimario, claseEtiqueta, claseInput } from './components/estilos'
+import { proveedorSesion } from '@/lib/sesion'
 import { despertarServicios } from '@/lib/despertar'
 import Aviso from '@/components/ui/Aviso'
 import { atributosInputCorreo, normalizarCorreo, sugerenciaCorreo } from '@/utils/correo'
@@ -27,6 +28,7 @@ function mensajeSocial(error: string | null, proveedor: string | null): string |
 
 export default function LoginPage() {
   const { login } = useAuth()
+  const { requiereCaptcha, aceptaUsuario } = proveedorSesion()
   const [params] = useSearchParams()
   const captchaRef = useRef<ReCAPTCHA>(null)
   const [usuario, setUsuario] = useState('')
@@ -66,7 +68,12 @@ export default function LoginPage() {
     if (!password) faltan.add('password')
     if (faltan.size > 0) {
       setInvalidos(faltan)
-      setError('Escribe tu usuario o correo y tu contraseña.')
+      setError(aceptaUsuario ? 'Escribe tu usuario o correo y tu contraseña.' : 'Escribe tu correo y tu contraseña.')
+      return
+    }
+    if (!aceptaUsuario && !esCorreo) {
+      setInvalidos(new Set(['usuario']))
+      setError('Escribe tu correo institucional completo, por ejemplo nombre@unl.edu.ec.')
       return
     }
     if (sugerencia) {
@@ -75,14 +82,14 @@ export default function LoginPage() {
       return
     }
     setInvalidos(faltan)
-    if (!captcha) {
+    if (requiereCaptcha && !captcha) {
       setError('Marca la casilla "No soy un robot" para continuar.')
       return
     }
 
     setCargando(true)
     setError(null)
-    const fallo = await login({ usuario: usuarioNormalizado, password, captcha_token: captcha })
+    const fallo = await login({ usuario: usuarioNormalizado, password, captcha_token: captcha ?? '' })
     setCargando(false)
     if (fallo) {
       setError(fallo)
@@ -126,7 +133,7 @@ export default function LoginPage() {
         ) : <AlertaFormulario mensaje={error} />}
 
         <div>
-          <label htmlFor="usuario" className={claseEtiqueta}>Usuario o correo</label>
+          <label htmlFor="usuario" className={claseEtiqueta}>{aceptaUsuario ? 'Usuario o correo' : 'Correo institucional'}</label>
           <input
             id="usuario"
             type="text"
@@ -135,7 +142,7 @@ export default function LoginPage() {
             value={usuario}
             onChange={(e) => { setUsuario(e.target.value); limpiar('usuario') }}
             className={claseInput(invalidos.has('usuario'))}
-            placeholder="usuario o nombre@unl.edu.ec"
+            placeholder={aceptaUsuario ? 'usuario o nombre@unl.edu.ec' : 'nombre@unl.edu.ec'}
             aria-invalid={invalidos.has('usuario') || Boolean(sugerencia)}
           />
           {sugerencia && (
@@ -172,9 +179,11 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <CaptchaField value={captcha} ref={captchaRef} onChange={(token) => { setCaptcha(token); if (token) setError(null) }} />
+        {requiereCaptcha && (
+          <CaptchaField value={captcha} ref={captchaRef} onChange={(token) => { setCaptcha(token); if (token) setError(null) }} />
+        )}
 
-        <button type="submit" disabled={cargando || !captcha} className={claseBotonPrimario}>
+        <button type="submit" disabled={cargando || (requiereCaptcha && !captcha)} className={claseBotonPrimario}>
           {cargando
             ? servidorDespertando
               ? 'Despertando el servidor, puede tardar hasta 1 minuto…'
