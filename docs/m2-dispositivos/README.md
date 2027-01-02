@@ -74,6 +74,9 @@ Django (LocMemCache): sirve con una sola instancia, como en Render. Con varias
 instancias se necesita una caché compartida (Redis). La tasa se puede cambiar con la
 variable de entorno `IOT_THROTTLE_MEDICION` (por defecto `1/30s`).
 
+Con `IOT_PROVEEDOR=aws`, las mediciones se reciben con estas mismas reglas en el
+[servicio IoT independiente](../arquitectura/servicio-iot.md), y allí el límite lo comprueba DynamoDB.
+
 ## Simulador
 
 ```bash

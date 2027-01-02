@@ -1,0 +1,5 @@
+# Solo para probar en local y en GitHub Actions. En AWS, boto3 ya viene con la Lambda.
+boto3>=1.40,<2
+moto[dynamodb]>=5,<6
+PyJWT>=2.12.1,<3
+cfn-lint>=1,<2
