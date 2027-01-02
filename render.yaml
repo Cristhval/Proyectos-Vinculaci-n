@@ -4,7 +4,7 @@ services:
     name: vinculacion-api
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py exportar_iot
     startCommand: gunicorn proyecto_vinculacion_universidad.wsgi:application --bind 0.0.0.0:$PORT
     envVars:
       - key: DEBUG
@@ -34,6 +34,14 @@ services:
       - key: AUTH_PROVEEDOR
         sync: false
       - key: FIREBASE_PROJECT_ID
+        sync: false
+      # propio | aws (docs/arquitectura/servicio-iot.md)
+      - key: IOT_PROVEEDOR
+        sync: false
+      - key: IOT_SERVICIO_URL
+        sync: false
+      # Secreto compartido con la Lambda
+      - key: IOT_SERVICIO_CLAVE
         sync: false
 
   # Módulo de acceso independiente: login, roles, reCAPTCHA, Google/GitHub/Facebook, recuperación

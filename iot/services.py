@@ -142,16 +142,17 @@ def registrar_dispositivo(proyecto, *, identificador, nombre, descripcion='',
 	_validar_variables(mide_temperatura, mide_humedad, mide_co2)
 
 	token, token_hash = TokenDispositivoFactory.crear()
-	dispositivo = DispositivoIoT.objects.create(
-		proyecto=proyecto,
-		identificador=identificador,
-		nombre=nombre.strip(),
-		descripcion=(descripcion or '').strip(),
-		mide_temperatura=mide_temperatura,
-		mide_humedad=mide_humedad,
-		mide_co2=mide_co2,
-		token_hash=token_hash,
-	)
+	with transaction.atomic():
+		dispositivo = DispositivoIoT.objects.create(
+			proyecto=proyecto,
+			identificador=identificador,
+			nombre=nombre.strip(),
+			descripcion=(descripcion or '').strip(),
+			mide_temperatura=mide_temperatura,
+			mide_humedad=mide_humedad,
+			mide_co2=mide_co2,
+			token_hash=token_hash,
+		)
 	return dispositivo, token
 
 
@@ -178,14 +179,15 @@ def dar_de_baja(dispositivo, usuario=None, request=None):
 	ahora = timezone.now()
 	# update(): evita el registro genérico ACTUALIZAR; la auditoría BAJA llega por la señal.
 	# token_hash vacío: ningún token (ni el actual) puede coincidir.
-	DispositivoIoT.objects.filter(pk=dispositivo.pk).update(activo=False, fecha_baja=ahora, token_hash='')
-	dispositivo.activo = False
-	dispositivo.fecha_baja = ahora
-	dispositivo.token_hash = ''
-	dispositivo_accion.send(
-		sender=DispositivoIoT, dispositivo=dispositivo, accion=TipoAccion.BAJA,
-		usuario=usuario, request=request,
-	)
+	with transaction.atomic():
+		DispositivoIoT.objects.filter(pk=dispositivo.pk).update(activo=False, fecha_baja=ahora, token_hash='')
+		dispositivo.activo = False
+		dispositivo.fecha_baja = ahora
+		dispositivo.token_hash = ''
+		dispositivo_accion.send(
+			sender=DispositivoIoT, dispositivo=dispositivo, accion=TipoAccion.BAJA,
+			usuario=usuario, request=request,
+		)
 	return dispositivo
 
 

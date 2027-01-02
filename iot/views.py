@@ -4,9 +4,11 @@ from datetime import datetime, time
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import exceptions, status
 from rest_framework.generics import ListAPIView
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.utils import api_response
@@ -23,6 +25,7 @@ from .serializers import (
 	MedicionSerializer,
 	RegistrarDispositivoSerializer,
 )
+from .servicio_mediciones import FabricaServicioMediciones, ServicioAWS
 from .throttling import MedicionDispositivoThrottle
 
 MENSAJE_SIN_ACCESO = 'No tiene acceso a este proyecto.'
@@ -48,6 +51,9 @@ def _error(mensaje, codigo, data=None):
 
 
 def _serializar(dispositivo, many=False):
+	if many:
+		dispositivo = list(dispositivo)
+	FabricaServicioMediciones.obtener().actualizar_lecturas(dispositivo if many else [dispositivo])
 	return DispositivoIoTSerializer(dispositivo, many=many, context={'ahora': timezone.now()}).data
 
 
@@ -178,6 +184,11 @@ class RecibirMedicionView(APIView):
 
 	@extend_schema(tags=['IoT'], request=MedicionEntradaSchema, responses={201: MedicionSerializer}, auth=[])
 	def post(self, request):
+		servicio = FabricaServicioMediciones.obtener()
+		if isinstance(servicio, ServicioAWS):
+			codigo, cuerpo, cabeceras = servicio.reenviar(request.data, request.headers['Authorization'])
+			espera = {'Retry-After': cabeceras['Retry-After']} if cabeceras.get('Retry-After') else None
+			return Response(cuerpo, status=codigo, headers=espera)
 		dispositivo = request.auth
 		try:
 			medicion, ignoradas = services.registrar_medicion(dispositivo, request.data)
@@ -202,6 +213,21 @@ def _fecha_param(valor, fin_del_dia=False):
 	return fecha_hora
 
 
+class AccesoMedicionesView(_DispositivoBaseView):
+	"""GET /api/v1/dispositivos/{id}/mediciones/acceso/ — dónde lee la web el historial.
+
+	Comprueba aquí el permiso sobre el proyecto y entrega un pase de 15 minutos para ese dispositivo.
+	"""
+
+	@extend_schema(tags=['IoT'], responses=OpenApiTypes.OBJECT)
+	def get(self, request, pk):
+		dispositivo, error = self._obtener(request, pk, gestionar=False)
+		if error:
+			return error
+		acceso = FabricaServicioMediciones.obtener().acceso_lectura(dispositivo)
+		return api_response(True, 'Acceso al historial.', acceso)
+
+
 class MedicionesDispositivoView(_DispositivoBaseView, ListAPIView):
 	"""GET /api/v1/dispositivos/{id}/mediciones/?desde=&hasta= (paginado, más recientes primero).
 
@@ -220,6 +246,8 @@ class MedicionesDispositivoView(_DispositivoBaseView, ListAPIView):
 		dispositivo, error = self._obtener(request, pk, gestionar=False)
 		if error:
 			return error
+		if isinstance(FabricaServicioMediciones.obtener(), ServicioAWS):
+			return _error('El historial está en el servicio IoT: pida el acceso en mediciones/acceso/.', status.HTTP_410_GONE)
 		mediciones = dispositivo.mediciones.all()
 		try:
 			if request.query_params.get('desde'):

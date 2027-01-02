@@ -115,11 +115,13 @@ class ProyectoMonitoreoService:
         # update() en vez de save(): un solo UPDATE y sin el registro genérico
         # ACTUALIZAR; la auditoría específica la genera la señal.
         ahora = timezone.now()
-        Proyecto.objects.filter(pk=proyecto.pk).update(monitoreo_activo=activo, actualizado_en=ahora)
-        proyecto.monitoreo_activo = activo
-        proyecto.actualizado_en = ahora
-        monitoreo_cambiado.send(
-            sender=Proyecto, proyecto=proyecto, anterior=anterior, nuevo=activo,
-            usuario=usuario, request=request,
-        )
+        # Si el servicio IoT no recibe el cambio, se deshace también aquí (iot/sincronizacion.py).
+        with transaction.atomic():
+            Proyecto.objects.filter(pk=proyecto.pk).update(monitoreo_activo=activo, actualizado_en=ahora)
+            proyecto.monitoreo_activo = activo
+            proyecto.actualizado_en = ahora
+            monitoreo_cambiado.send(
+                sender=Proyecto, proyecto=proyecto, anterior=anterior, nuevo=activo,
+                usuario=usuario, request=request,
+            )
         return proyecto
