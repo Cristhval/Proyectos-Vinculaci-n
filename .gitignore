@@ -106,3 +106,4 @@ frontend/e2e-firebase/.tmp/
 frontend/e2e-firebase/*.log
 frontend/test-results/
 frontend/playwright-report/
+servicio_iot/.aws-sam/

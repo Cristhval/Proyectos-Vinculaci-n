@@ -12,7 +12,8 @@
 #define WIFI_PASSWORD  "clave-de-la-red"
 
 // --- API ------------------------------------------------------------------------
-// Endpoint completo de mediciones (HTTPS en producción).
+// Endpoint completo de mediciones (HTTPS en producción). Con el servicio IoT en AWS:
+//   "https://<id>.execute-api.us-east-2.amazonaws.com/api/v1/iot/mediciones/"
 #define API_URL        "https://su-backend.onrender.com/api/v1/iot/mediciones/"
 // Token que mostró la pestaña "Dispositivos" al registrar o regenerar (empieza con dv_).
 #define DEVICE_TOKEN   "dv_reemplazar_por_el_token"

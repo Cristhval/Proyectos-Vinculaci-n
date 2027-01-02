@@ -38,7 +38,7 @@ export default function MonitoreoDispositivo({ dispositivo, onVolver }: Props) {
 
   const cargarUltima = useCallback(() => {
     dispositivosApi
-      .mediciones(dispositivo.id, { page: 1, page_size: 1 })
+      .mediciones(dispositivo.id, { page: 1, page_size: 1, contar: false })
       .then(({ data }) => {
         setUltima(data.results[0] ?? null)
         setTotalGlobal(data.count)

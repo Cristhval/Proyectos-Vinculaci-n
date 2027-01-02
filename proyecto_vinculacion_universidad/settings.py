@@ -194,6 +194,15 @@ SPECTACULAR_SETTINGS = {
 # --- IoT (Módulo 2) ------------------------------------------------------------
 # Un dispositivo está "En línea" si su última lectura tiene a lo sumo estos minutos.
 IOT_MINUTOS_EN_LINEA = env.int('IOT_MINUTOS_EN_LINEA', default=5)
+# Dónde se reciben y guardan las mediciones (iot/servicio_mediciones.py):
+#   propio -> esta API | aws -> servicio IoT independiente (docs/arquitectura/servicio-iot.md)
+IOT_PROVEEDOR = env('IOT_PROVEEDOR', default='propio')
+if IOT_PROVEEDOR not in ('propio', 'aws'):
+	raise RuntimeError('IOT_PROVEEDOR debe ser "propio" o "aws".')
+IOT_SERVICIO_URL = env('IOT_SERVICIO_URL', default='').strip().rstrip('/')
+IOT_SERVICIO_CLAVE = env('IOT_SERVICIO_CLAVE', default='').strip()
+if IOT_PROVEEDOR == 'aws' and not (IOT_SERVICIO_URL.startswith('http') and len(IOT_SERVICIO_CLAVE) >= 32):
+	raise RuntimeError('IOT_PROVEEDOR=aws necesita IOT_SERVICIO_URL e IOT_SERVICIO_CLAVE (32 caracteres o más).')
 
 ANTHROPIC_API_KEY = env('ANTHROPIC_API_KEY', default='')
 ANTHROPIC_MODEL = env('ANTHROPIC_MODEL', default='claude-sonnet-4-6')
