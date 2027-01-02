@@ -49,6 +49,10 @@
  *      Cuando el valor se estabilice, cópielo en MQ135_R0_KOHM, vuelva a comentar el modo
  *      calibración y cargue de nuevo.
  *
+ *  Si el monitor muestra "[mq135] SIN SEÑAL", el pin lee ~0 V: el equipo sigue enviando
+ *  temperatura y humedad, pero no CO₂. Corrija el cableado y DESPUÉS calibre (un R0 calculado
+ *  sin señal deja el CO₂ fijo en 420 ppm).
+ *
  *  SIN CALIBRAR, EL VALOR EN PPM ES SOLO APROXIMADO. Aun calibrado, el MQ-135 no es un sensor
  *  de CO₂ selectivo (también reacciona a NH₃, alcohol, benceno, humo) y depende de la
  *  temperatura y la humedad: úselo para ver tendencias (ventilación de un aula, invernadero),
@@ -69,6 +73,12 @@ static const float MQ135_A = 110.47f;
 static const float MQ135_B = -2.862f;
 static const float CO2_EXTERIOR_PPM = 420.0f;   // referencia para calibrar R0
 static const unsigned long PRECALENTAMIENTO_MS = 120000UL;  // 2 min sin enviar CO₂ tras arrancar
+
+// El ADC del ESP32 no distingue tensiones muy bajas: con el pin a 0 V la lectura cruda es 0,
+// pero analogReadMilliVolts devuelve ~142 mV, que la fórmula convierte en un CO₂ falso y constante.
+// Por eso la falta de señal se decide con la lectura cruda (0–4095), no con los milivoltios.
+static const uint32_t MQ135_CRUDO_MIN = 20;     // por debajo: sin señal
+static const uint32_t MQ135_CRUDO_MAX = 4090;   // por encima: entrada saturada
 
 // Rangos que acepta el backend (fuera de ellos responde 400).
 static const float TEMP_MIN = -40, TEMP_MAX = 80;
@@ -107,19 +117,32 @@ void quitarPrimera() {
 }
 
 // ------------------------------------------------------------------ Sensores
+// Devuelve la tensión en AOUT, o NAN (con aviso por Serial) si el pin no da una señal utilizable.
 float leerVoltajeMq135() {
   // analogReadMilliVolts usa la calibración de fábrica del ADC (más exacto que analogRead).
-  uint32_t suma = 0;
+  uint32_t sumaMv = 0, sumaCruda = 0;
   for (int i = 0; i < 10; i++) {
-    suma += analogReadMilliVolts(MQ135_PIN);
+    sumaCruda += analogRead(MQ135_PIN);
+    sumaMv += analogReadMilliVolts(MQ135_PIN);
     delay(5);
   }
-  float vPin = (suma / 10.0f) / 1000.0f;
+  uint32_t crudo = sumaCruda / 10;
+  if (crudo < MQ135_CRUDO_MIN) {
+    Serial.printf("[mq135] SIN SEÑAL en GPIO%d (ADC=%lu): revise VCC a 5V, GND, AOUT y el divisor\n",
+                  MQ135_PIN, (unsigned long)crudo);
+    return NAN;
+  }
+  if (crudo > MQ135_CRUDO_MAX) {
+    Serial.printf("[mq135] SEÑAL SATURADA en GPIO%d (ADC=%lu): revise el divisor de tensión\n",
+                  MQ135_PIN, (unsigned long)crudo);
+    return NAN;
+  }
+  float vPin = (sumaMv / 10.0f) / 1000.0f;
   return vPin / MQ135_DIVISOR;   // tensión real en AOUT
 }
 
 float resistenciaMq135(float vout) {
-  if (vout <= 0.01f) return NAN;
+  if (isnan(vout) || vout <= 0.01f) return NAN;
   return MQ135_RL_KOHM * (MQ135_VCC - vout) / vout;
 }
 
@@ -144,7 +167,7 @@ bool tomarLectura(Lectura &l) {
   if (millis() > PRECALENTAMIENTO_MS) {
     l.co2 = co2Ppm();
     l.hayCo2 = enRango(l.co2, CO2_MIN, CO2_MAX);
-    if (!l.hayCo2) Serial.println(F("[mq135] valor fuera de rango: se omite el CO₂ de esta lectura"));
+    if (!l.hayCo2) Serial.println(F("[mq135] sin un valor válido: esta lectura se envía sin CO₂"));
   }
 #endif
   return l.hayTemperatura || l.hayHumedad || l.hayCo2;
@@ -288,6 +311,11 @@ void setup() {
 void loop() {
 #ifdef MQ135_MODO_CALIBRACION
   float rs = resistenciaMq135(leerVoltajeMq135());
+  if (isnan(rs) || rs <= 0) {
+    Serial.println(F("No se puede calcular R0 sin una señal válida: NO cambie MQ135_R0_KOHM todavía."));
+    delay(5000);
+    return;
+  }
   float r0 = rs / powf(CO2_EXTERIOR_PPM / MQ135_A, 1.0f / MQ135_B);
   Serial.printf("Rs = %.2f kΩ  ->  R0 (a %.0f ppm) = %.2f kΩ%s\n", rs, CO2_EXTERIOR_PPM, r0,
                 millis() < PRECALENTAMIENTO_MS ? "  (precalentando, aún no es confiable)" : "");
