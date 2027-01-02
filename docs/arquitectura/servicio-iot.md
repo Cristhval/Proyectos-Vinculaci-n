@@ -59,16 +59,17 @@ unos segundos (*ramp-up*) y usa `GET /salud` o el historial: el envío de un mis
 En [CloudShell](https://us-east-2.console.aws.amazon.com/cloudshell/home?region=us-east-2), región us-east-2:
 
 ```bash
-git clone https://github.com/AlexanderSanchezCS/Proyectos-Vinculaci-n.git
-cd Proyectos-Vinculaci-n/servicio_iot
-CLAVE=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+cd ~ && git clone https://github.com/AlexanderSanchezCS/Proyectos-Vinculaci-n.git
+cd ~/Proyectos-Vinculaci-n/servicio_iot
+[ -s ~/clave-iot.txt ] || (umask 077; python3 -c "import secrets; print(secrets.token_hex(32))" > ~/clave-iot.txt)
 sam deploy --template-file template.yaml --stack-name vinculacion-iot --region us-east-2 \
-  --resolve-s3 --capabilities CAPABILITY_IAM --parameter-overrides ClaveServicio=$CLAVE
-echo "IOT_SERVICIO_CLAVE: $CLAVE"
+  --resolve-s3 --capabilities CAPABILITY_IAM --parameter-overrides ClaveServicio=$(cat ~/clave-iot.txt)
 ```
 
+Mientras el cambio no esté en `main`, clona la rama: `git clone -b feature/iot-aws …`.
+
 Al final muestra la dirección del servicio (`Url`). `<Url>/salud` debe responder «Servicio IoT en línea».
-**La clave es un secreto**: solo se pega en Render. No la subas al repositorio ni la envíes por chat.
+**La clave es un secreto**: queda en `~/clave-iot.txt` y solo se pega en Render. No la subas al repositorio ni la envíes por chat.
 
 ### 2. Conectar la API de proyectos
 
@@ -78,7 +79,7 @@ En Render, servicio `vinculacion-api`:
 |---|---|
 | `IOT_PROVEEDOR` | `aws` |
 | `IOT_SERVICIO_URL` | la `Url` del paso 1 |
-| `IOT_SERVICIO_CLAVE` | la clave del paso 1 |
+| `IOT_SERVICIO_CLAVE` | el contenido de `~/clave-iot.txt` |
 
 El comando de construcción debe terminar en `&& python manage.py exportar_iot` (ya está en `render.yaml`).
 Copia los equipos y el historial, y se puede repetir. Publica antes la web en Vercel: funciona con los dos proveedores.
