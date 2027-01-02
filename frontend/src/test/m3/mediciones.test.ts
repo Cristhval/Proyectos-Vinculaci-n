@@ -43,6 +43,12 @@ test('sin servicio IoT sigue leyendo de la API de proyectos', async () => {
   expect(peticiones[1]!.headers.Authorization).toBe('Bearer token-de-sesion')
 })
 
+test('con una API anterior, sin la ruta de acceso, lee de la API de proyectos', async () => {
+  const { consultarMediciones, peticiones } = await preparar((c) => (pideAcceso(c) ? [404, {}] : [200, pagina]))
+  await consultarMediciones(5)
+  expect(peticiones[1]!.url).toBe('/dispositivos/5/mediciones/')
+})
+
 test('si el pase venció pide otro una sola vez', async () => {
   let pases = 0
   const { consultarMediciones, peticiones } = await preparar((c) => {

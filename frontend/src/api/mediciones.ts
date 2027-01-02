@@ -40,6 +40,8 @@ function pedirAcceso(id: number): Promise<Acceso> {
     })
     .catch((error) => {
       accesos.delete(id)
+      // API todavía sin el servicio IoT (la web se publica antes): el historial sigue en ella.
+      if (axios.isAxiosError(error) && error.response?.status === 404) return { url: null, token: null, vigencia: null }
       throw error
     })
   // Las consultas simultáneas comparten la misma petición de acceso.
