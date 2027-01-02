@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:e2e:firebase": "playwright test -c playwright.firebase.config.ts"
+    "test:e2e:firebase": "playwright test -c playwright.firebase.config.ts",
+    "test:e2e:iot": "playwright test -c playwright.iot.config.ts"
   },
   "dependencies": {
     "apexcharts": "^5.15.0",
