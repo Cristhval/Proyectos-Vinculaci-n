@@ -126,6 +126,8 @@ Un proyecto también puede pasar a `CANCELADO` desde cualquier estado, salvo `CE
 
 </details>
 
+Las mediciones pueden recibirse en un **servicio IoT independiente en AWS** (Lambda y DynamoDB), sin pasar por la API principal. Ver [Servicio IoT](docs/arquitectura/servicio-iot.md).
+
 Más detalle en [Arquitectura del sistema](docs/arquitectura/README.md) y [Módulo de acceso](docs/arquitectura/modulo-acceso.md).
 
 ## Tecnologías
@@ -343,6 +345,7 @@ La configuración está en [`vercel.json`](vercel.json) y [`render.yaml`](render
 ├── auditoria/            Registro de acciones
 ├── formatos/             Formatos institucionales
 ├── auth_service/         Servicio de autenticación independiente
+├── servicio_iot/         Servicio IoT independiente (AWS Lambda y DynamoDB)
 ├── frontend/             Aplicación web en React
 ├── firmware/             Programa del ESP32
 ├── scripts/              Simulador del ESP32 y verificación de rutas
@@ -369,6 +372,7 @@ Las tareas técnicas abiertas están en [Pendientes](docs/pendientes.md) y los c
 | [Guía del desarrollador](docs/guia-desarrollador/README.md) | Entorno, estándares y comandos |
 | [Arquitectura](docs/arquitectura/README.md) | Módulos, estados y patrones de diseño |
 | [Módulo de acceso](docs/arquitectura/modulo-acceso.md) | Flujos de autenticación y seguridad |
+| [Servicio IoT](docs/arquitectura/servicio-iot.md) | Separación de las mediciones en AWS, límites y activación |
 | [Módulo de dispositivos](docs/m2-dispositivos/README.md) | API, firmware y simulador IoT |
 | [Referencia de la API](docs/api/README.md) | Endpoints y ejemplos |
 | [Documentación del proyecto](docs/documentacion-proyecto/README.md) | Descripción completa del sistema |
