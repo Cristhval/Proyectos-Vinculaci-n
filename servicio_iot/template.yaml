@@ -1,0 +1,106 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Servicio IoT del Sistema de Vinculacion UNL (recepcion e historial de mediciones)
+
+Parameters:
+  ClaveServicio:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Clave compartida con la API de proyectos (IOT_SERVICIO_CLAVE en Render)
+  OrigenWeb:
+    Type: String
+    Default: https://vinculacion-unl.vercel.app
+    Description: Unica web que puede leer el historial desde el navegador
+
+Resources:
+  Tabla:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: vinculacion-iot
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: token_hash, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: por_token
+          KeySchema:
+            - { AttributeName: token_hash, KeyType: HASH }
+          Projection: { ProjectionType: KEYS_ONLY }
+      Tags:
+        - { Key: proyecto, Value: vinculacion-unl }
+
+  Registros:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: /aws/lambda/vinculacion-iot
+      RetentionInDays: 14
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: vinculacion-iot
+      CorsConfiguration:
+        AllowOrigins: [!Ref OrigenWeb]
+        AllowMethods: [GET]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 3600
+      # Tope de todo el servicio: 10 peticiones por segundo sostenidas y rafagas de hasta 200.
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 200
+      Tags:
+        proyecto: vinculacion-unl
+
+  Funcion:
+    Type: AWS::Serverless::Function
+    DependsOn: Registros
+    Properties:
+      FunctionName: vinculacion-iot
+      CodeUri: src/
+      Handler: app.manejador
+      Runtime: python3.13
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 15
+      # Nunca usa mas de 100 de las 400 ejecuciones simultaneas que la cuenta comparte con otros proyectos.
+      ReservedConcurrentExecutions: 100
+      Environment:
+        Variables:
+          TABLA: !Ref Tabla
+          IOT_SERVICIO_CLAVE: !Ref ClaveServicio
+      # Permisos minimos: solo esta tabla y solo estas acciones.
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:BatchGetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:BatchWriteItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt Tabla.Arn
+                - !Sub '${Tabla.Arn}/index/por_token'
+      Events:
+        Todo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+      Tags:
+        proyecto: vinculacion-unl
+
+Outputs:
+  Url:
+    Description: Direccion del servicio (IOT_SERVICIO_URL en Render y dominio de API_URL en el ESP32)
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com'
